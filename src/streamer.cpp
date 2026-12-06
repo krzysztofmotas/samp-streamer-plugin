@@ -979,11 +979,11 @@ void Streamer::processObjects(Player &player, const std::vector<SharedCell> &cel
 		{
 			if (internalBaseId != INVALID_STREAMER_ID)
 			{
-				Utility::attachPlayerObjectToObject(player.playerId, internalId, internalBaseId, d->second->attach->positionOffset[0], d->second->attach->positionOffset[1], d->second->attach->positionOffset[2], d->second->attach->rotation[0], d->second->attach->rotation[1], d->second->attach->rotation[2], d->second->attach->syncRotation);
+				ompgdk::AttachPlayerObjectToObject(player.playerId, internalId, internalBaseId, d->second->attach->positionOffset[0], d->second->attach->positionOffset[1], d->second->attach->positionOffset[2], d->second->attach->rotation[0], d->second->attach->rotation[1], d->second->attach->rotation[2], d->second->attach->syncRotation);
 			}
 			else if (d->second->attach->player != INVALID_PLAYER_ID)
 			{
-				Utility::attachPlayerObjectToPlayer(player.playerId, internalId, d->second->attach->player, d->second->attach->positionOffset[0], d->second->attach->positionOffset[1], d->second->attach->positionOffset[2], d->second->attach->rotation[0], d->second->attach->rotation[1], d->second->attach->rotation[2]);
+				ompgdk::AttachPlayerObjectToPlayer(player.playerId, internalId, d->second->attach->player, d->second->attach->positionOffset[0], d->second->attach->positionOffset[1], d->second->attach->positionOffset[2], d->second->attach->rotation[0], d->second->attach->rotation[1], d->second->attach->rotation[2]);
 			}
 			else if (d->second->attach->vehicle != INVALID_VEHICLE_ID)
 			{

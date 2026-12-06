@@ -35,12 +35,6 @@ namespace Utility
 	const std::string &getMaterialTextForLanguage(const std::shared_ptr<Item::Object::Material::Text> &materialText, int language);
 	void forEachPlayerWithLanguage(std::unordered_map<int, int> Player::*internalItems, int itemId, int language, const std::function<void(Player &player, int internalId)> &callback);
 
-	// open.mp-gdk only stubs AttachPlayerObjectToPlayer, so the attachment goes through the SDK.
-	bool attachPlayerObjectToPlayer(int playerid, int objectid, int attachedPlayerId, float offsetX, float offsetY, float offsetZ, float rotX, float rotY, float rotZ);
-
-	// open.mp-gdk's AttachPlayerObjectToObject always syncs the rotation, so syncRotation goes through the SDK.
-	bool attachPlayerObjectToObject(int playerid, int objectid, int attachedToId, float offsetX, float offsetY, float offsetZ, float rotX, float rotY, float rotZ, bool syncRotation);
-
 	// Every read of a player's streaming position from open.mp goes through here. Returns false and keeps
 	// the previous position when the client reports the SA-MP spectator fallback camera position.
 	bool readPlayerStreamPosition(Player &player);
