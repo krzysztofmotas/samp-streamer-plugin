@@ -18,6 +18,7 @@
 
 #include "chunk-streamer.h"
 #include "core.h"
+#include "profiler.h"
 
 ChunkStreamer::ChunkStreamer()
 {
@@ -76,6 +77,7 @@ bool ChunkStreamer::setChunkSize(int type, std::size_t value)
 
 void ChunkStreamer::performPlayerChunkUpdate(Player &player, bool automatic)
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_CHUNK_UPDATE);
 	if (automatic && core->getNetworkPacer()->getEnabled())
 	{
 		core->getNetworkPacer()->refill(player);
@@ -114,6 +116,7 @@ void ChunkStreamer::performPlayerChunkUpdate(Player &player, bool automatic)
 
 void ChunkStreamer::discoverMapIcons(Player &player, const std::vector<SharedCell> &cells)
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_CHUNK_DISCOVER_MAP_ICONS);
 	player.discoveredMapIcons.clear();
 	player.existingMapIcons.clear();
 	for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
@@ -166,6 +169,7 @@ void ChunkStreamer::discoverMapIcons(Player &player, const std::vector<SharedCel
 
 void ChunkStreamer::streamMapIcons(Player &player, bool automatic)
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_CHUNK_STREAM_MAP_ICONS);
 	NetworkPacer *pacer = core->getNetworkPacer();
 	if (!automatic || ++player.chunkTickCount[STREAMER_TYPE_MAP_ICON] >= player.chunkTickRate[STREAMER_TYPE_MAP_ICON])
 	{
@@ -272,6 +276,7 @@ void ChunkStreamer::streamMapIcons(Player &player, bool automatic)
 
 void ChunkStreamer::discoverObjects(Player &player, const std::vector<SharedCell> &cells)
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_CHUNK_DISCOVER_OBJECTS);
 	player.discoveredObjects.clear();
 	player.existingObjects.clear();
 	for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
@@ -331,6 +336,7 @@ void ChunkStreamer::discoverObjects(Player &player, const std::vector<SharedCell
 
 void ChunkStreamer::streamObjects(Player &player, bool automatic)
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_CHUNK_STREAM_OBJECTS);
 	NetworkPacer *pacer = core->getNetworkPacer();
 	if (!automatic || ++player.chunkTickCount[STREAMER_TYPE_OBJECT] >= player.chunkTickRate[STREAMER_TYPE_OBJECT])
 	{
@@ -536,6 +542,7 @@ void ChunkStreamer::streamObjects(Player &player, bool automatic)
 
 void ChunkStreamer::discoverTextLabels(Player &player, const std::vector<SharedCell> &cells)
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_CHUNK_DISCOVER_TEXT_LABELS);
 	player.discoveredTextLabels.clear();
 	player.existingTextLabels.clear();
 	for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
@@ -595,6 +602,7 @@ void ChunkStreamer::discoverTextLabels(Player &player, const std::vector<SharedC
 
 void ChunkStreamer::streamTextLabels(Player &player, bool automatic)
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_CHUNK_STREAM_TEXT_LABELS);
 	NetworkPacer *pacer = core->getNetworkPacer();
 	if (!automatic || ++player.chunkTickCount[STREAMER_TYPE_3D_TEXT_LABEL] >= player.chunkTickRate[STREAMER_TYPE_3D_TEXT_LABEL])
 	{

@@ -19,6 +19,9 @@
 #include "../natives.h"
 #include "../core.h"
 #include "../utility.h"
+#include "../profiler.h"
+
+#include <fstream>
 
 cell AMX_NATIVE_CALL Natives::Streamer_GetTickRate(AMX *amx, cell *params)
 {
@@ -29,6 +32,50 @@ cell AMX_NATIVE_CALL Natives::Streamer_SetTickRate(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
 	return static_cast<cell>(core->getStreamer()->setTickRate(static_cast<std::size_t>(params[1])));
+}
+
+cell AMX_NATIVE_CALL Natives::Streamer_ToggleProfile(AMX *amx, cell *params)
+{
+	CHECK_PARAMS(1);
+	Profiler::setEnabled(static_cast<int>(params[1]) != 0);
+	return 1;
+}
+
+cell AMX_NATIVE_CALL Natives::Streamer_IsToggleProfile(AMX *amx, cell *params)
+{
+	return static_cast<cell>(Profiler::enabled);
+}
+
+cell AMX_NATIVE_CALL Natives::Streamer_ResetProfile(AMX *amx, cell *params)
+{
+	Profiler::reset();
+	return 1;
+}
+
+cell AMX_NATIVE_CALL Natives::Streamer_DumpProfile(AMX *amx, cell *params)
+{
+	CHECK_PARAMS(1);
+	const std::vector<std::string> lines = Profiler::buildReport();
+	const std::string filename = Utility::convertNativeStringToString(amx, params[1]);
+	if (filename.empty())
+	{
+		for (std::vector<std::string>::const_iterator l = lines.begin(); l != lines.end(); ++l)
+		{
+			core->getOmpCore()->printLn("%s", l->c_str());
+		}
+		return 1;
+	}
+	std::ofstream file(filename, std::ios::app);
+	if (!file.good())
+	{
+		return 0;
+	}
+	for (std::vector<std::string>::const_iterator l = lines.begin(); l != lines.end(); ++l)
+	{
+		file << *l << '\n';
+	}
+	file << '\n';
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::Streamer_GetPlayerTickRate(AMX *amx, cell *params)

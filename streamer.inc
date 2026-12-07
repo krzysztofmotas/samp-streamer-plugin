@@ -184,6 +184,10 @@ enum
 
 native Streamer_GetTickRate();
 native Streamer_SetTickRate(rate);
+native Streamer_ToggleProfile(toggle);
+native Streamer_IsToggleProfile();
+native Streamer_ResetProfile();
+native Streamer_DumpProfile(const filename[] = "");
 native Streamer_GetPlayerTickRate(playerid);
 native Streamer_SetPlayerTickRate(playerid, rate);
 native Streamer_ToggleChunkStream(toggle);

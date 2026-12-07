@@ -31,6 +31,10 @@ namespace Natives
 	// Settings
 	cell AMX_NATIVE_CALL Streamer_GetTickRate(AMX *amx, cell *params);
 	cell AMX_NATIVE_CALL Streamer_SetTickRate(AMX *amx, cell *params);
+	cell AMX_NATIVE_CALL Streamer_ToggleProfile(AMX *amx, cell *params);
+	cell AMX_NATIVE_CALL Streamer_IsToggleProfile(AMX *amx, cell *params);
+	cell AMX_NATIVE_CALL Streamer_ResetProfile(AMX *amx, cell *params);
+	cell AMX_NATIVE_CALL Streamer_DumpProfile(AMX *amx, cell *params);
 	cell AMX_NATIVE_CALL Streamer_GetPlayerTickRate(AMX *amx, cell *params);
 	cell AMX_NATIVE_CALL Streamer_SetPlayerTickRate(AMX *amx, cell *params);
 	cell AMX_NATIVE_CALL Streamer_ToggleChunkStream(AMX *amx, cell *params);

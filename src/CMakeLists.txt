@@ -20,6 +20,7 @@ list(APPEND PLUGIN_SOURCES
 	object-material-inline.cpp
 	object-unreliable-updates.cpp
 	player.cpp
+	profiler.cpp
 	streamer.cpp
 	omp-nethack.cpp
 )

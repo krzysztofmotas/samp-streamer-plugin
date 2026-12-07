@@ -18,6 +18,7 @@
 
 #include "streamer.h"
 #include "core.h"
+#include "profiler.h"
 
 Streamer::Streamer()
 {
@@ -51,7 +52,11 @@ void Streamer::calculateAverageElapsedTime()
 
 void Streamer::startAutomaticUpdate()
 {
-	core->getUnreliableUpdates()->settle();
+	Profiler::Scope profilerScope(Profiler::SECTION_AUTOMATIC_UPDATE);
+	{
+		Profiler::Scope profilerScope(Profiler::SECTION_UNRELIABLE_UPDATES);
+		core->getUnreliableUpdates()->settle();
+	}
 	if (!core->getData()->interfaces.empty())
 	{
 		std::chrono::steady_clock::time_point currentTime = std::chrono::steady_clock::now();
@@ -137,6 +142,7 @@ void Streamer::startAutomaticUpdate()
 
 void Streamer::startManualUpdate(Player &player, int type)
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_MANUAL_UPDATE);
 	std::bitset<STREAMER_MAX_TYPES> enabledItems = player.enabledItems;
 	if (player.delayedUpdate)
 	{
@@ -166,6 +172,7 @@ void Streamer::startManualUpdate(Player &player, int type)
 
 void Streamer::performPlayerUpdate(Player &player, bool automatic)
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_PLAYER_UPDATE);
 	Eigen::Vector3f delta = Eigen::Vector3f::Zero(), position = player.position;
 	bool update = true, idle = false;
 	if (automatic)
@@ -368,6 +375,7 @@ void Streamer::performPlayerUpdate(Player &player, bool automatic)
 
 void Streamer::executeCallbacks()
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_CALLBACKS);
 	if (!areaLeaveCallbacks.empty())
 	{
 		std::multimap<int, std::tuple<int, int> > callbacks;
@@ -577,6 +585,7 @@ void Streamer::executeCallbacks()
 
 void Streamer::discoverActors(Player &player, const std::vector<SharedCell> &cells)
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_DISCOVER_ACTORS);
 	if (!ompgdk::IsPlayerNPC(player.playerId))
 	{
 		for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
@@ -610,6 +619,7 @@ void Streamer::discoverActors(Player &player, const std::vector<SharedCell> &cel
 
 void Streamer::streamActors()
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_STREAM_ACTORS);
 	std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.begin();
 	while (i != core->getData()->internalActors.end())
 	{
@@ -655,6 +665,7 @@ void Streamer::streamActors()
 
 void Streamer::processAreas(Player &player, const std::vector<SharedCell> &cells)
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_AREAS);
 	int state = ompgdk::GetPlayerState(player.playerId);
 	for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
 	{
@@ -698,6 +709,7 @@ bool Streamer::processPlayerArea(Player &player, const Item::SharedArea &a, cons
 
 void Streamer::processCheckpoints(Player &player, const std::vector<SharedCell> &cells)
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_CHECKPOINTS);
 	std::multimap<std::pair<int, float>, Item::SharedCheckpoint, Item::PairCompare> discoveredCheckpoints;
 	for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
 	{
@@ -760,6 +772,7 @@ void Streamer::processCheckpoints(Player &player, const std::vector<SharedCell> 
 
 void Streamer::processMapIcons(Player &player, const std::vector<SharedCell> &cells)
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_MAP_ICONS);
 	std::multimap<std::pair<int, float>, Item::SharedMapIcon, Item::PairCompare> discoveredMapIcons, existingMapIcons;
 	for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
 	{
@@ -861,6 +874,7 @@ void Streamer::processMapIcons(Player &player, const std::vector<SharedCell> &ce
 
 void Streamer::processObjects(Player &player, const std::vector<SharedCell> &cells)
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_OBJECTS);
 	std::multimap<std::pair<int, float>, Item::SharedObject, Item::PairCompare> discoveredObjects, existingObjects;
 	for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
 	{
@@ -1019,6 +1033,7 @@ void Streamer::processObjects(Player &player, const std::vector<SharedCell> &cel
 
 void Streamer::processPickups(Player &player, const std::vector<SharedCell> &cells)
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_PICKUPS);
 	std::multimap<std::pair<int, float>, Item::SharedPickup, Item::PairCompare> discoveredPickups, existingPickups;
 	for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
 	{
@@ -1121,6 +1136,7 @@ void Streamer::processPickups(Player &player, const std::vector<SharedCell> &cel
 
 void Streamer::processRaceCheckpoints(Player &player, const std::vector<SharedCell> &cells)
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_RACE_CHECKPOINTS);
 	std::multimap<std::pair<int, float>, Item::SharedRaceCheckpoint, Item::PairCompare> discoveredRaceCheckpoints;
 	for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
 	{
@@ -1182,6 +1198,7 @@ void Streamer::processRaceCheckpoints(Player &player, const std::vector<SharedCe
 
 void Streamer::processTextLabels(Player &player, const std::vector<SharedCell> &cells)
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_TEXT_LABELS);
 	std::multimap<std::pair<int, float>, Item::SharedTextLabel, Item::PairCompare> discoveredTextLabels, existingTextLabels;
 	for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
 	{
@@ -1293,6 +1310,7 @@ void Streamer::processTextLabels(Player &player, const std::vector<SharedCell> &
 
 void Streamer::processActiveItems()
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_ACTIVE_ITEMS);
 	if (!movingObjects.empty())
 	{
 		processMovingObjects();
@@ -1313,6 +1331,7 @@ void Streamer::processActiveItems()
 
 void Streamer::processMovingObjects()
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_MOVING_OBJECTS);
 	std::unordered_set<Item::SharedObject>::iterator o = movingObjects.begin();
 	while (o != movingObjects.end())
 	{
@@ -1357,6 +1376,7 @@ void Streamer::processMovingObjects()
 
 void Streamer::processAttachedAreas()
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_ATTACHED_AREAS);
 	for (std::unordered_set<Item::SharedArea>::iterator a = attachedAreas.begin(); a != attachedAreas.end(); ++a)
 	{
 		if ((*a)->attach)
@@ -1478,6 +1498,7 @@ void Streamer::processAttachedAreas()
 
 void Streamer::processAttachedObjects()
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_ATTACHED_OBJECTS);
 	for (std::unordered_set<Item::SharedObject>::iterator o = attachedObjects.begin(); o != attachedObjects.end(); ++o)
 	{
 		if ((*o)->attach)
@@ -1521,6 +1542,7 @@ void Streamer::processAttachedObjects()
 
 void Streamer::processAttachedTextLabels()
 {
+	Profiler::Scope profilerScope(Profiler::SECTION_ATTACHED_TEXT_LABELS);
 	for (std::unordered_set<Item::SharedTextLabel>::iterator t = attachedTextLabels.begin(); t != attachedTextLabels.end(); ++t)
 	{
 		if ((*t)->attach)

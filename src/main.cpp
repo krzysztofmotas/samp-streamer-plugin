@@ -31,6 +31,10 @@ AMX_NATIVE_INFO natives[] =
 	// Settings
 	{ "Streamer_GetTickRate", Natives::Streamer_GetTickRate },
 	{ "Streamer_SetTickRate", Natives::Streamer_SetTickRate },
+	{ "Streamer_ToggleProfile", Natives::Streamer_ToggleProfile },
+	{ "Streamer_IsToggleProfile", Natives::Streamer_IsToggleProfile },
+	{ "Streamer_ResetProfile", Natives::Streamer_ResetProfile },
+	{ "Streamer_DumpProfile", Natives::Streamer_DumpProfile },
 	{ "Streamer_GetPlayerTickRate", Natives::Streamer_GetPlayerTickRate },
 	{ "Streamer_SetPlayerTickRate", Natives::Streamer_SetPlayerTickRate },
 	{ "Streamer_ToggleChunkStream", Natives::Streamer_ToggleChunkStream },
