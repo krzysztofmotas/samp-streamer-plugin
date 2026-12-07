@@ -20,6 +20,7 @@
 #include "cell.h"
 #include "identifier.h"
 #include "network-pacer.h"
+#include "streaming/existing-items.h"
 
 struct Player
 {
@@ -64,9 +65,9 @@ struct Player
 	Item::Bimap<Item::SharedObject>::Type discoveredObjects;
 	Item::Bimap<Item::SharedTextLabel>::Type discoveredTextLabels;
 
-	Item::Bimap<Item::SharedMapIcon>::Type existingMapIcons;
-	Item::Bimap<Item::SharedObject>::Type existingObjects;
-	Item::Bimap<Item::SharedTextLabel>::Type existingTextLabels;
+	Streaming::ExistingItems existingMapIcons;
+	Streaming::ExistingItems existingObjects;
+	Streaming::ExistingItems existingTextLabels;
 
 	std::unordered_set<int> internalAreas;
 	std::unordered_map<int, int> internalMapIcons;

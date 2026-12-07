@@ -153,6 +153,7 @@ namespace Item
 
 		AMX *amx;
 		SharedCell cell;
+		std::size_t cellIndex;
 		int color;
 		float comparableStreamDistance;
 		bool inverseAreaChecking;
@@ -185,6 +186,7 @@ namespace Item
 
 		AMX *amx;
 		SharedCell cell;
+		std::size_t cellIndex;
 		float comparableStreamDistance;
 		float drawDistance;
 		bool inverseAreaChecking;
@@ -355,6 +357,7 @@ namespace Item
 
 		AMX *amx;
 		SharedCell cell;
+		std::size_t cellIndex;
 		int color;
 		float comparableStreamDistance;
 		float drawDistance;

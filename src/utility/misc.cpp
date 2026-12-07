@@ -81,11 +81,7 @@ std::unordered_map<int, Item::SharedMapIcon>::iterator Utility::destroyMapIcon(s
 		{
 			p->second.discoveredMapIcons.right.erase(d);
 		}
-		Item::Bimap<Item::SharedMapIcon>::Type::right_iterator e = p->second.existingMapIcons.right.find(std::make_tuple(m->first, m->second));
-		if (e != p->second.existingMapIcons.right.end())
-		{
-			p->second.existingMapIcons.right.erase(e);
-		}
+		p->second.existingMapIcons.remove(m->first);
 		std::unordered_map<int, int>::iterator i = p->second.internalMapIcons.find(m->first);
 		if (i != p->second.internalMapIcons.end())
 		{
@@ -114,11 +110,7 @@ std::unordered_map<int, Item::SharedObject>::iterator Utility::destroyObject(std
 		{
 			p->second.discoveredObjects.right.erase(d);
 		}
-		Item::Bimap<Item::SharedObject>::Type::right_iterator e = p->second.existingObjects.right.find(std::make_tuple(o->first, o->second));
-		if (e != p->second.existingObjects.right.end())
-		{
-			p->second.existingObjects.right.erase(e);
-		}
+		p->second.existingObjects.remove(o->first);
 		std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->first);
 		if (i != p->second.internalObjects.end())
 		{
@@ -202,11 +194,7 @@ std::unordered_map<int, Item::SharedTextLabel>::iterator Utility::destroyTextLab
 		{
 			p->second.discoveredTextLabels.right.erase(d);
 		}
-		Item::Bimap<Item::SharedTextLabel>::Type::right_iterator e = p->second.existingTextLabels.right.find(std::make_tuple(t->first, t->second));
-		if (e != p->second.existingTextLabels.right.end())
-		{
-			p->second.existingTextLabels.right.erase(e);
-		}
+		p->second.existingTextLabels.remove(t->first);
 		std::unordered_map<int, int>::iterator i = p->second.internalTextLabels.find(t->first);
 		if (i != p->second.internalTextLabels.end())
 		{
@@ -504,6 +492,37 @@ void Utility::processPendingDestroyedActors()
 				ompgdk::DestroyActor(*a);
 			}
 			a = core->getData()->destroyedActors.erase(a);
+		}
+	}
+}
+
+void Utility::refillVisibleCells()
+{
+	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
+	{
+		for (std::unordered_map<int, int>::const_iterator i = p->second.internalObjects.begin(); i != p->second.internalObjects.end(); ++i)
+		{
+			std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(i->first);
+			if (o != core->getData()->objects.end() && o->second->cell)
+			{
+				p->second.visibleCell->objects.insert(*o);
+			}
+		}
+		for (std::unordered_map<int, int>::const_iterator i = p->second.internalMapIcons.begin(); i != p->second.internalMapIcons.end(); ++i)
+		{
+			std::unordered_map<int, Item::SharedMapIcon>::iterator m = core->getData()->mapIcons.find(i->first);
+			if (m != core->getData()->mapIcons.end() && m->second->cell)
+			{
+				p->second.visibleCell->mapIcons.insert(*m);
+			}
+		}
+		for (std::unordered_map<int, int>::const_iterator i = p->second.internalTextLabels.begin(); i != p->second.internalTextLabels.end(); ++i)
+		{
+			std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(i->first);
+			if (t != core->getData()->textLabels.end() && t->second->cell)
+			{
+				p->second.visibleCell->textLabels.insert(*t);
+			}
 		}
 	}
 }

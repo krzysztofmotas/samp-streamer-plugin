@@ -104,7 +104,13 @@ cell AMX_NATIVE_CALL Natives::Streamer_SetPlayerTickRate(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::Streamer_ToggleChunkStream(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	core->getChunkStreamer()->setChunkStreamingEnabled(static_cast<int>(params[1]) != 0);
+	const bool enabled = static_cast<int>(params[1]) != 0;
+	const bool wasEnabled = core->getChunkStreamer()->getChunkStreamingEnabled();
+	core->getChunkStreamer()->setChunkStreamingEnabled(enabled);
+	if (wasEnabled && !enabled)
+	{
+		Utility::refillVisibleCells();
+	}
 	return 1;
 }
 

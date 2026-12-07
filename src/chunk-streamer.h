@@ -67,6 +67,13 @@ private:
 	void streamObjects(Player &player, bool automatic);
 	void streamTextLabels(Player &player, bool automatic);
 
+	template<typename Traits>
+	void discoverItems(Player &player, const std::vector<SharedCell> &cells);
+
+	template<typename Traits>
+	bool isItemInStreamRange(const Player &player, const typename Traits::ItemType &item, float radiusMultiplier, float &distance);
+
+	std::vector<int> streamedItemIds;
 	std::size_t chunkSize[STREAMER_MAX_TYPES];
 	std::size_t materialChunkSize;
 	bool chunkStreamingEnabled;

@@ -1311,6 +1311,7 @@ void Streamer::processTextLabels(Player &player, const std::vector<SharedCell> &
 void Streamer::processActiveItems()
 {
 	Profiler::Scope profilerScope(Profiler::SECTION_ACTIVE_ITEMS);
+	attachmentCache.reset();
 	if (!movingObjects.empty())
 	{
 		processMovingObjects();
@@ -1424,18 +1425,7 @@ void Streamer::processAttachedAreas()
 			}
 			else if ((*a)->attach->vehicle != INVALID_VEHICLE_ID)
 			{
-				bool occupied = false;
-				for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-				{
-					if (ompgdk::GetPlayerState(p->first) == PlayerState::PlayerState_Driver)
-					{
-						if (ompgdk::GetPlayerVehicleID(p->first) == (*a)->attach->vehicle)
-						{
-							occupied = true;
-							break;
-						}
-					}
-				}
+				const bool occupied = attachmentCache.isVehicleDriven((*a)->attach->vehicle);
 				Eigen::Vector3f position = Eigen::Vector3f::Zero();
 				adjust = ompgdk::GetVehiclePos((*a)->attach->vehicle, &position[0], &position[1], &position[2]);
 				if (!occupied)
@@ -1511,19 +1501,24 @@ void Streamer::processAttachedObjects()
 				if (p != core->getData()->objects.end())
 				{
 					(*o)->attach->position = p->second->position;
-					(*o)->attach->worlds = p->second->worlds;
+					if ((*o)->attach->worlds != p->second->worlds)
+					{
+						(*o)->attach->worlds = p->second->worlds;
+					}
 					adjust = true;
 				}
 			}
 			else if ((*o)->attach->player != INVALID_PLAYER_ID)
 			{
-				adjust = ompgdk::GetPlayerPos((*o)->attach->player, &(*o)->attach->position[0], &(*o)->attach->position[1], &(*o)->attach->position[2]);
-				Utility::setFirstValueInContainer((*o)->attach->worlds, ompgdk::GetPlayerVirtualWorld((*o)->attach->player));
+				int worldId = 0;
+				adjust = attachmentCache.getPlayerPosition((*o)->attach->player, (*o)->attach->position, worldId);
+				Utility::setOnlyValueInContainer((*o)->attach->worlds, worldId);
 			}
 			else if ((*o)->attach->vehicle != INVALID_VEHICLE_ID)
 			{
-				adjust = ompgdk::GetVehiclePos((*o)->attach->vehicle, &(*o)->attach->position[0], &(*o)->attach->position[1], &(*o)->attach->position[2]);
-				Utility::setFirstValueInContainer((*o)->attach->worlds, ompgdk::GetVehicleVirtualWorld((*o)->attach->vehicle));
+				int worldId = 0;
+				adjust = attachmentCache.getVehiclePosition((*o)->attach->vehicle, (*o)->attach->position, worldId);
+				Utility::setOnlyValueInContainer((*o)->attach->worlds, worldId);
 			}
 			if (adjust)
 			{
@@ -1551,13 +1546,15 @@ void Streamer::processAttachedTextLabels()
 			Eigen::Vector3f position = (*t)->attach->position;
 			if ((*t)->attach->player != INVALID_PLAYER_ID)
 			{
-				adjust = ompgdk::GetPlayerPos((*t)->attach->player, &(*t)->attach->position[0], &(*t)->attach->position[1], &(*t)->attach->position[2]);
-				Utility::setFirstValueInContainer((*t)->attach->worlds, ompgdk::GetPlayerVirtualWorld((*t)->attach->player));
+				int worldId = 0;
+				adjust = attachmentCache.getPlayerPosition((*t)->attach->player, (*t)->attach->position, worldId);
+				Utility::setOnlyValueInContainer((*t)->attach->worlds, worldId);
 			}
 			else if ((*t)->attach->vehicle != INVALID_VEHICLE_ID)
 			{
-				adjust = ompgdk::GetVehiclePos((*t)->attach->vehicle, &(*t)->attach->position[0], &(*t)->attach->position[1], &(*t)->attach->position[2]);
-				Utility::setFirstValueInContainer((*t)->attach->worlds, ompgdk::GetVehicleVirtualWorld((*t)->attach->vehicle));
+				int worldId = 0;
+				adjust = attachmentCache.getVehiclePosition((*t)->attach->vehicle, (*t)->attach->position, worldId);
+				Utility::setOnlyValueInContainer((*t)->attach->worlds, worldId);
 			}
 			if (adjust)
 			{

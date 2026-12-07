@@ -117,12 +117,14 @@ void Grid::addMapIcon(const Item::SharedMapIcon &mapIcon)
 	if (mapIcon->comparableStreamDistance > cellDistance || mapIcon->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
 	{
 		globalCell->mapIcons.insert(std::make_pair(mapIcon->mapIconId, mapIcon));
+		globalCell->mapIconList.add(mapIcon);
 		mapIcon->cell.reset();
 	}
 	else
 	{
 		CellId cellId = getCellId(Eigen::Vector2f(mapIcon->position[0], mapIcon->position[1]));
 		cells[cellId]->mapIcons.insert(std::make_pair(mapIcon->mapIconId, mapIcon));
+		cells[cellId]->mapIconList.add(mapIcon);
 		mapIcon->cell = cells[cellId];
 	}
 }
@@ -132,6 +134,7 @@ void Grid::addObject(const Item::SharedObject &object)
 	if (object->comparableStreamDistance > cellDistance || object->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
 	{
 		globalCell->objects.insert(std::make_pair(object->objectId, object));
+		globalCell->objectList.add(object);
 		object->cell.reset();
 	}
 	else
@@ -147,6 +150,7 @@ void Grid::addObject(const Item::SharedObject &object)
 		}
 		CellId cellId = getCellId(Eigen::Vector2f(position[0], position[1]));
 		cells[cellId]->objects.insert(std::make_pair(object->objectId, object));
+		cells[cellId]->objectList.add(object);
 		object->cell = cells[cellId];
 	}
 }
@@ -186,6 +190,7 @@ void Grid::addTextLabel(const Item::SharedTextLabel &textLabel)
 	if (textLabel->comparableStreamDistance > cellDistance || textLabel->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
 	{
 		globalCell->textLabels.insert(std::make_pair(textLabel->textLabelId, textLabel));
+		globalCell->textLabelList.add(textLabel);
 		textLabel->cell.reset();
 	}
 	else
@@ -201,6 +206,7 @@ void Grid::addTextLabel(const Item::SharedTextLabel &textLabel)
 		}
 		CellId cellId = getCellId(position);
 		cells[cellId]->textLabels.insert(std::make_pair(textLabel->textLabelId, textLabel));
+		cells[cellId]->textLabelList.add(textLabel);
 		textLabel->cell = cells[cellId];
 	}
 }
@@ -368,6 +374,7 @@ void Grid::removeMapIcon(const Item::SharedMapIcon &mapIcon, bool reassign)
 			if (m != c->second->mapIcons.end())
 			{
 				c->second->mapIcons.erase(m);
+				c->second->mapIconList.remove(mapIcon);
 				eraseCellIfEmpty(c->second);
 				found = true;
 			}
@@ -379,6 +386,7 @@ void Grid::removeMapIcon(const Item::SharedMapIcon &mapIcon, bool reassign)
 		if (m != globalCell->mapIcons.end())
 		{
 			globalCell->mapIcons.erase(m);
+			globalCell->mapIconList.remove(mapIcon);
 			found = true;
 		}
 	}
@@ -403,6 +411,7 @@ void Grid::removeObject(const Item::SharedObject &object, bool reassign)
 			if (o != c->second->objects.end())
 			{
 				c->second->objects.erase(o);
+				c->second->objectList.remove(object);
 				eraseCellIfEmpty(c->second);
 				found = true;
 			}
@@ -414,6 +423,7 @@ void Grid::removeObject(const Item::SharedObject &object, bool reassign)
 		if (o != globalCell->objects.end())
 		{
 			globalCell->objects.erase(o);
+			globalCell->objectList.remove(object);
 			found = true;
 		}
 	}
@@ -519,6 +529,7 @@ void Grid::removeTextLabel(const Item::SharedTextLabel &textLabel, bool reassign
 			if (t != c->second->textLabels.end())
 			{
 				c->second->textLabels.erase(t);
+				c->second->textLabelList.remove(textLabel);
 				eraseCellIfEmpty(c->second);
 				found = true;
 			}
@@ -530,6 +541,7 @@ void Grid::removeTextLabel(const Item::SharedTextLabel &textLabel, bool reassign
 		if (t != globalCell->textLabels.end())
 		{
 			globalCell->textLabels.erase(t);
+			globalCell->textLabelList.remove(textLabel);
 			found = true;
 		}
 	}
@@ -570,7 +582,7 @@ CellId Grid::getCellId(const Eigen::Vector2f &position, bool insert)
 }
 
 
-void Grid::processDiscoveredCellsForPlayer(Player &player, std::vector<SharedCell> &playerCells, const std::unordered_set<CellId, pair_hash> &discoveredCells)
+void Grid::processDiscoveredCellsForPlayer(Player &player, std::vector<SharedCell> &playerCells, const Streaming::CellIdSet &discoveredCells)
 {
 	playerCells.push_back(std::make_shared<Cell>());
 	if (player.enabledItems[STREAMER_TYPE_OBJECT])
@@ -580,8 +592,7 @@ void Grid::processDiscoveredCellsForPlayer(Player &player, std::vector<SharedCel
 		{
 			if (o->second->cell)
 			{
-				const auto& d = discoveredCells.find(o->second->cell->cellId);
-				if (d != discoveredCells.end())
+				if (discoveredCells.contains(o->second->cell->cellId))
 				{
 					o = player.visibleCell->objects.erase(o);
 				}
@@ -604,8 +615,7 @@ void Grid::processDiscoveredCellsForPlayer(Player &player, std::vector<SharedCel
 		{
 			if (p->second->cell)
 			{
-				const auto& d = discoveredCells.find(p->second->cell->cellId);
-				if (d != discoveredCells.end())
+				if (discoveredCells.contains(p->second->cell->cellId))
 				{
 					p = player.visibleCell->pickups.erase(p);
 				}
@@ -628,8 +638,7 @@ void Grid::processDiscoveredCellsForPlayer(Player &player, std::vector<SharedCel
 		{
 			if (c->second->cell)
 			{
-				const auto& d = discoveredCells.find(c->second->cell->cellId);
-				if (d != discoveredCells.end())
+				if (discoveredCells.contains(c->second->cell->cellId))
 				{
 					c = player.visibleCell->checkpoints.erase(c);
 				}
@@ -652,8 +661,7 @@ void Grid::processDiscoveredCellsForPlayer(Player &player, std::vector<SharedCel
 		{
 			if (r->second->cell)
 			{
-				const auto& d = discoveredCells.find(r->second->cell->cellId);
-				if (d != discoveredCells.end())
+				if (discoveredCells.contains(r->second->cell->cellId))
 				{
 					r = player.visibleCell->raceCheckpoints.erase(r);
 				}
@@ -676,8 +684,7 @@ void Grid::processDiscoveredCellsForPlayer(Player &player, std::vector<SharedCel
 		{
 			if (m->second->cell)
 			{
-				const auto& d = discoveredCells.find(m->second->cell->cellId);
-				if (d != discoveredCells.end())
+				if (discoveredCells.contains(m->second->cell->cellId))
 				{
 					m = player.visibleCell->mapIcons.erase(m);
 				}
@@ -700,8 +707,7 @@ void Grid::processDiscoveredCellsForPlayer(Player &player, std::vector<SharedCel
 		{
 			if (t->second->cell)
 			{
-				const auto& d = discoveredCells.find(t->second->cell->cellId);
-				if (d != discoveredCells.end())
+				if (discoveredCells.contains(t->second->cell->cellId))
 				{
 					t = player.visibleCell->textLabels.erase(t);
 				}
@@ -724,8 +730,7 @@ void Grid::processDiscoveredCellsForPlayer(Player &player, std::vector<SharedCel
 		{
 			if (a->second->cell)
 			{
-				const auto& d = discoveredCells.find(a->second->cell->cellId);
-				if (d != discoveredCells.end())
+				if (discoveredCells.contains(a->second->cell->cellId))
 				{
 					a = player.visibleCell->areas.erase(a);
 				}
@@ -745,7 +750,7 @@ void Grid::processDiscoveredCellsForPlayer(Player &player, std::vector<SharedCel
 
 void Grid::findAllCellsForPlayer(Player &player, std::vector<SharedCell> &playerCells)
 {
-	std::unordered_set<CellId, pair_hash> discoveredCells;
+	Streaming::CellIdSet discoveredCells;
 	for (int i = 0; i < translationMatrix.cols(); ++i)
 	{
 		Eigen::Vector2f position = Eigen::Vector2f(player.position[0], player.position[1]) + translationMatrix.col(i);

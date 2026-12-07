@@ -18,6 +18,7 @@
 #define GRID_H
 
 #include "cell.h"
+#include "streaming/cell-id-set.h"
 
 class Grid
 {
@@ -98,7 +99,7 @@ private:
 	}
 
 	CellId getCellId(const Eigen::Vector2f &position, bool insert = true);
-	void processDiscoveredCellsForPlayer(Player &player, std::vector<SharedCell> &playerCells, const std::unordered_set<CellId, pair_hash> &discoveredCells);
+	void processDiscoveredCellsForPlayer(Player &player, std::vector<SharedCell> &playerCells, const Streaming::CellIdSet &discoveredCells);
 };
 
 #endif

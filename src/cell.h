@@ -18,6 +18,7 @@
 #define CELL_H
 
 #include "item.h"
+#include "streaming/cell-item-list.h"
 
 class Cell
 {
@@ -36,6 +37,10 @@ public:
 	std::unordered_map<int, Item::SharedPickup> pickups;
 	std::unordered_map<int, Item::SharedRaceCheckpoint> raceCheckpoints;
 	std::unordered_map<int, Item::SharedTextLabel> textLabels;
+
+	Streaming::CellItemList<Item::MapIcon> mapIconList;
+	Streaming::CellItemList<Item::Object> objectList;
+	Streaming::CellItemList<Item::TextLabel> textLabelList;
 };
 
 #endif

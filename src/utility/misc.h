@@ -26,6 +26,7 @@ namespace Utility
 	std::unordered_map<int, Item::SharedCheckpoint>::iterator destroyCheckpoint(std::unordered_map<int, Item::SharedCheckpoint>::iterator c);
 	std::unordered_map<int, Item::SharedMapIcon>::iterator destroyMapIcon(std::unordered_map<int, Item::SharedMapIcon>::iterator m);
 	std::unordered_map<int, Item::SharedObject>::iterator destroyObject(std::unordered_map<int, Item::SharedObject>::iterator o);
+	void refillVisibleCells();
 	std::unordered_map<int, Item::SharedPickup>::iterator destroyPickup(std::unordered_map<int, Item::SharedPickup>::iterator p);
 	void recreatePlayerPickups(const Item::SharedPickup &pickup);
 	std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator destroyRaceCheckpoint(std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r);
@@ -143,6 +144,25 @@ namespace Utility
 	{
 		container.clear();
 		return addToContainer(container, value);
+	}
+
+	template<typename T>
+	inline void setOnlyValueInContainer(std::unordered_set<T> &container, T value)
+	{
+		if (value < 0)
+		{
+			if (!container.empty())
+			{
+				container.clear();
+			}
+			return;
+		}
+		if (container.size() == 1 && *container.begin() == value)
+		{
+			return;
+		}
+		container.clear();
+		container.insert(value);
 	}
 
 	template<typename T>

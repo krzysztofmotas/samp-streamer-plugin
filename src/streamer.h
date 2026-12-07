@@ -21,6 +21,7 @@
 #include "item.h"
 #include "player.h"
 #include "utility.h"
+#include "streaming/attachment-cache.h"
 
 class Streamer
 {
@@ -56,6 +57,7 @@ public:
 
 	std::unordered_set<Item::SharedArea> attachedAreas;
 	std::unordered_set<Item::SharedObject> attachedObjects;
+	Streaming::AttachmentCache attachmentCache;
 	std::unordered_set<Item::SharedTextLabel> attachedTextLabels;
 	std::unordered_set<Item::SharedObject> movingObjects;
 
