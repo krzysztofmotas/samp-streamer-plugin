@@ -1773,21 +1773,13 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetNearbyItems(AMX *amx, cell *params)
 		{
 			for (std::vector<SharedCell>::const_iterator p = pointCells.begin(); p != pointCells.end(); ++p)
 			{
-				for (std::unordered_map<int, Item::SharedArea>::const_iterator a = (*p)->areas.begin(); a != (*p)->areas.end(); ++a)
+				for (std::vector<Item::SharedArea>::const_iterator a = (*p)->areas.get().begin(); a != (*p)->areas.get().end(); ++a)
 				{
-					if (worldId == -1 || a->second->worlds.find(worldId) != a->second->worlds.end())
+					if (worldId == -1 || (*a)->worlds.find(worldId) != (*a)->worlds.end())
 					{
-						std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> position;
-						if (a->second->attach)
-						{
-							position = a->second->position;
-						}
-						else
-						{
-							position = a->second->position;
-						}
+						const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &position = (*a)->position;
 						float distance = 0.0f;
-						switch (a->second->type)
+						switch ((*a)->type)
 						{
 							case STREAMER_AREA_TYPE_CIRCLE:
 							case STREAMER_AREA_TYPE_CYLINDER:
@@ -1821,7 +1813,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetNearbyItems(AMX *amx, cell *params)
 						}
 						if (distance < range)
 						{
-							orderedItems.insert(std::pair<float, int>(distance, a->first));
+							orderedItems.insert(std::pair<float, int>(distance, (*a)->areaId));
 						}
 					}
 				}

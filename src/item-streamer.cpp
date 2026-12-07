@@ -16,12 +16,13 @@
 
 #include "main.h"
 
-#include "chunk-streamer.h"
+#include "item-streamer.h"
 #include "core.h"
 #include "profiler.h"
+#include "streaming/conditions.h"
 #include "streaming/item-traits.h"
 
-ChunkStreamer::ChunkStreamer()
+ItemStreamer::ItemStreamer()
 {
 	chunkSize[STREAMER_TYPE_OBJECT] = 100;
 	chunkSize[STREAMER_TYPE_MAP_ICON] = 100;
@@ -30,17 +31,17 @@ ChunkStreamer::ChunkStreamer()
 	chunkStreamingEnabled = false;
 }
 
-bool ChunkStreamer::isChunkStreamedType(int type)
+bool ItemStreamer::isChunkStreamedType(int type)
 {
 	return type == STREAMER_TYPE_OBJECT || type == STREAMER_TYPE_MAP_ICON || type == STREAMER_TYPE_3D_TEXT_LABEL;
 }
 
-std::size_t ChunkStreamer::getChunkSize(int type)
+std::size_t ItemStreamer::getChunkSize(int type)
 {
 	return isChunkStreamedType(type) ? chunkSize[type] : 0;
 }
 
-bool ChunkStreamer::setChunkSize(int type, std::size_t value)
+bool ItemStreamer::setChunkSize(int type, std::size_t value)
 {
 	if (value == 0 || !isChunkStreamedType(type))
 	{
@@ -51,7 +52,7 @@ bool ChunkStreamer::setChunkSize(int type, std::size_t value)
 }
 
 template<typename Traits>
-void ChunkStreamer::discoverItems(Player &player, const std::vector<SharedCell> &cells)
+void ItemStreamer::discoverItems(Player &player, const std::vector<SharedCell> &cells)
 {
 	Profiler::Scope profilerScope(Traits::discoverSection);
 	typename Item::Bimap<typename Traits::SharedItem>::Type &discoveredItems = Traits::discoveredItems(player);
@@ -67,7 +68,7 @@ void ChunkStreamer::discoverItems(Player &player, const std::vector<SharedCell> 
 		for (typename std::vector<typename Traits::SharedItem>::const_iterator i = cellItems.begin(); i != cellItems.end(); ++i)
 		{
 			float distance = 0.0f;
-			if (!isItemInStreamRange<Traits>(player, **i, radiusMultiplier, distance))
+			if (!Streaming::isItemInStreamRange<Traits>(player, **i, radiusMultiplier, distance))
 			{
 				continue;
 			}
@@ -106,7 +107,7 @@ void ChunkStreamer::discoverItems(Player &player, const std::vector<SharedCell> 
 				continue;
 			}
 			float distance = 0.0f;
-			if (isItemInStreamRange<Traits>(player, *item->second, radiusMultiplier, distance))
+			if (Streaming::isItemInStreamRange<Traits>(player, *item->second, radiusMultiplier, distance))
 			{
 				removedItems.erase(i->first);
 				existingItems.add(item->second->priority, distance, i->first);
@@ -124,7 +125,7 @@ void ChunkStreamer::discoverItems(Player &player, const std::vector<SharedCell> 
 }
 
 template<typename Traits>
-void ChunkStreamer::destroyItem(Player &player, std::unordered_map<int, int>::iterator internalItem)
+void ItemStreamer::destroyItem(Player &player, std::unordered_map<int, int>::iterator internalItem)
 {
 	const int itemId = internalItem->first;
 	Traits::destroy(player, internalItem);
@@ -136,7 +137,7 @@ void ChunkStreamer::destroyItem(Player &player, std::unordered_map<int, int>::it
 }
 
 template<typename Traits>
-void ChunkStreamer::streamItems(Player &player, Streaming::StreamMode mode)
+void ItemStreamer::streamItems(Player &player, Streaming::StreamMode mode)
 {
 	const bool automatic = mode == Streaming::STREAM_MODE_AUTOMATIC;
 	const bool paced = mode != Streaming::STREAM_MODE_IMMEDIATE;
@@ -234,10 +235,19 @@ void ChunkStreamer::streamItems(Player &player, Streaming::StreamMode mode)
 	}
 }
 
-void ChunkStreamer::performPlayerChunkUpdate(Player &player, bool automatic)
+template<typename Traits>
+void ItemStreamer::streamPendingItems(Player &player, Streaming::StreamMode mode)
 {
-	const Streaming::StreamMode mode = automatic ? Streaming::STREAM_MODE_AUTOMATIC : Streaming::STREAM_MODE_MANUAL;
+	if (player.processingChunks[Traits::type])
+	{
+		streamItems<Traits>(player, mode);
+	}
+}
+
+void ItemStreamer::performPlayerChunkUpdate(Player &player, bool automatic)
+{
 	Profiler::Scope profilerScope(Profiler::SECTION_CHUNK_UPDATE);
+	const Streaming::StreamMode mode = automatic ? Streaming::STREAM_MODE_AUTOMATIC : Streaming::STREAM_MODE_MANUAL;
 	if (automatic && core->getNetworkPacer()->getEnabled())
 	{
 		core->getNetworkPacer()->refill(player);
@@ -248,26 +258,17 @@ void ChunkStreamer::performPlayerChunkUpdate(Player &player, bool automatic)
 		{
 			case STREAMER_TYPE_OBJECT:
 			{
-				if (player.processingChunks[STREAMER_TYPE_OBJECT])
-				{
-					streamItems<Streaming::ObjectTraits>(player, mode);
-				}
+				streamPendingItems<Streaming::ObjectTraits>(player, mode);
 				break;
 			}
 			case STREAMER_TYPE_MAP_ICON:
 			{
-				if (player.processingChunks[STREAMER_TYPE_MAP_ICON])
-				{
-					streamItems<Streaming::MapIconTraits>(player, mode);
-				}
+				streamPendingItems<Streaming::MapIconTraits>(player, mode);
 				break;
 			}
 			case STREAMER_TYPE_3D_TEXT_LABEL:
 			{
-				if (player.processingChunks[STREAMER_TYPE_3D_TEXT_LABEL])
-				{
-					streamItems<Streaming::TextLabelTraits>(player, mode);
-				}
+				streamPendingItems<Streaming::TextLabelTraits>(player, mode);
 				break;
 			}
 		}
@@ -275,7 +276,7 @@ void ChunkStreamer::performPlayerChunkUpdate(Player &player, bool automatic)
 }
 
 template<typename Traits>
-void ChunkStreamer::updateItems(Player &player, const std::vector<SharedCell> &cells, bool immediate)
+void ItemStreamer::updateItems(Player &player, const std::vector<SharedCell> &cells, bool immediate)
 {
 	discoverItems<Traits>(player, cells);
 	if (immediate)
@@ -284,7 +285,7 @@ void ChunkStreamer::updateItems(Player &player, const std::vector<SharedCell> &c
 	}
 }
 
-template void ChunkStreamer::updateItems<Streaming::MapIconTraits>(Player &player, const std::vector<SharedCell> &cells, bool immediate);
-template void ChunkStreamer::updateItems<Streaming::ObjectTraits>(Player &player, const std::vector<SharedCell> &cells, bool immediate);
-template void ChunkStreamer::updateItems<Streaming::PickupTraits>(Player &player, const std::vector<SharedCell> &cells, bool immediate);
-template void ChunkStreamer::updateItems<Streaming::TextLabelTraits>(Player &player, const std::vector<SharedCell> &cells, bool immediate);
+template void ItemStreamer::updateItems<Streaming::MapIconTraits>(Player &player, const std::vector<SharedCell> &cells, bool immediate);
+template void ItemStreamer::updateItems<Streaming::ObjectTraits>(Player &player, const std::vector<SharedCell> &cells, bool immediate);
+template void ItemStreamer::updateItems<Streaming::PickupTraits>(Player &player, const std::vector<SharedCell> &cells, bool immediate);
+template void ItemStreamer::updateItems<Streaming::TextLabelTraits>(Player &player, const std::vector<SharedCell> &cells, bool immediate);

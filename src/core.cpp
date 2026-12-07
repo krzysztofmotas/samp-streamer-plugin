@@ -24,7 +24,7 @@ Core::Core()
 {
 	data.reset(new Data);
 	grid.reset(new Grid);
-	chunkStreamer.reset(new ChunkStreamer);
+	itemStreamer.reset(new ItemStreamer);
 	streamer.reset(new Streamer);
 	networkPacer.reset(new NetworkPacer);
 	materialInliner.reset(new ObjectMaterialInliner);

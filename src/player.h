@@ -53,7 +53,6 @@ struct Player
 	std::size_t tickRate;
 	bool updateUsingCameraPosition;
 	bool updateWhenIdle;
-	SharedCell visibleCell;
 	int visibleCheckpoint;
 	int visibleRaceCheckpoint;
 	int worldId;

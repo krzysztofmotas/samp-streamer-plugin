@@ -414,15 +414,7 @@ cell AMX_NATIVE_CALL Natives::GetPlayerDynamicAreas(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(*i);
 			if (a != core->getData()->areas.end())
 			{
-				std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> position;
-				if (a->second->attach)
-				{
-					position = a->second->position;
-				}
-				else
-				{
-					position = a->second->position;
-				}
+				const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &position = a->second->position;
 				float distance = 0.0f;
 				switch (a->second->type)
 				{
@@ -490,21 +482,13 @@ cell AMX_NATIVE_CALL Natives::GetDynamicAreasForPoint(AMX *amx, cell *params)
 	core->getGrid()->findMinimalCellsForPoint(Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2])), pointCells);
 	for (std::vector<SharedCell>::const_iterator p = pointCells.begin(); p != pointCells.end(); ++p)
 	{
-		for (std::unordered_map<int, Item::SharedArea>::const_iterator a = (*p)->areas.begin(); a != (*p)->areas.end(); ++a)
+		for (std::vector<Item::SharedArea>::const_iterator a = (*p)->areas.get().begin(); a != (*p)->areas.get().end(); ++a)
 		{
-			if (Utility::isPointInArea(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), a->second))
+			if (Utility::isPointInArea(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), (*a)))
 			{
-				std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> position;
-				if (a->second->attach)
-				{
-					position = a->second->position;
-				}
-				else
-				{
-					position = a->second->position;
-				}
+				const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &position = (*a)->position;
 				float distance = 0.0f;
-				switch (a->second->type)
+				switch ((*a)->type)
 				{
 					case STREAMER_AREA_TYPE_CIRCLE:
 					case STREAMER_AREA_TYPE_CYLINDER:
@@ -537,7 +521,7 @@ cell AMX_NATIVE_CALL Natives::GetDynamicAreasForPoint(AMX *amx, cell *params)
 						break;
 					}
 				}
-				orderedAreas.insert(std::pair<float, int>(distance, a->first));
+				orderedAreas.insert(std::pair<float, int>(distance, (*a)->areaId));
 			}
 		}
 	}
@@ -558,9 +542,9 @@ cell AMX_NATIVE_CALL Natives::GetNumberDynamicAreasForPoint(AMX *amx, cell *para
 	core->getGrid()->findMinimalCellsForPoint(Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2])), pointCells);
 	for (std::vector<SharedCell>::const_iterator p = pointCells.begin(); p != pointCells.end(); ++p)
 	{
-		for (std::unordered_map<int, Item::SharedArea>::const_iterator a = (*p)->areas.begin(); a != (*p)->areas.end(); ++a)
+		for (std::vector<Item::SharedArea>::const_iterator a = (*p)->areas.get().begin(); a != (*p)->areas.get().end(); ++a)
 		{
-			if (Utility::isPointInArea(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), a->second))
+			if (Utility::isPointInArea(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), (*a)))
 			{
 				++areaCount;
 			}
@@ -577,15 +561,7 @@ cell AMX_NATIVE_CALL Natives::GetDynamicAreasForLine(AMX *amx, cell *params)
 	{
 		if (Utility::doesLineSegmentIntersectArea(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), Eigen::Vector3f(amx_ctof(params[4]), amx_ctof(params[5]), amx_ctof(params[6])), a->second))
 		{
-			std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> position;
-			if (a->second->attach)
-			{
-				position = a->second->position;
-			}
-			else
-			{
-				position = a->second->position;
-			}
+			const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &position = a->second->position;
 			float distance = 0.0f;
 			switch (a->second->type)
 			{

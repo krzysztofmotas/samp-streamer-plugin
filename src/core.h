@@ -17,7 +17,7 @@
 #ifndef CORE_H
 #define CORE_H
 
-#include "chunk-streamer.h"
+#include "item-streamer.h"
 #include "data.h"
 #include "grid.h"
 #include "network-pacer.h"
@@ -40,9 +40,9 @@ public:
 		return grid.get();
 	}
 
-	inline ChunkStreamer *getChunkStreamer()
+	inline ItemStreamer *getItemStreamer()
 	{
-		return chunkStreamer.get();
+		return itemStreamer.get();
 	}
 
 	inline Streamer *getStreamer()
@@ -88,7 +88,7 @@ private:
 	std::unique_ptr<Data> data;
 	std::unique_ptr<Grid> grid;
 
-	std::unique_ptr<ChunkStreamer> chunkStreamer;
+	std::unique_ptr<ItemStreamer> itemStreamer;
 	std::unique_ptr<Streamer> streamer;
 
 	std::unique_ptr<NetworkPacer> networkPacer;

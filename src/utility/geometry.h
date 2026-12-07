@@ -26,6 +26,13 @@ namespace Utility
 	bool isPointInArea(const Eigen::Vector3f &point, const Item::SharedArea &area);
 	float getVerticalDistanceToRange(float z, const Eigen::Vector2f &height);
 
+	void updateAreaBounds(const Item::SharedArea &area);
+
+	inline bool isPointInAreaBounds(const Eigen::Vector3f &point, const Item::Area &area)
+	{
+		return point[0] >= area.boundsMin[0] && point[0] <= area.boundsMax[0] && point[1] >= area.boundsMin[1] && point[1] <= area.boundsMax[1];
+	}
+
 	void constructAttachedArea(const Item::SharedArea &area, const std::variant<float, Eigen::Vector3f, Eigen::Vector4f> &orientation, const Eigen::Vector3f location);
 
 	void projectPoint(const Eigen::Vector3f &point, const std::variant<float, Eigen::Vector3f, Eigen::Vector4f> &orientation, Eigen::Vector3f &position);

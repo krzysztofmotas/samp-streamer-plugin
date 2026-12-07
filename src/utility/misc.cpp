@@ -73,7 +73,6 @@ std::unordered_map<int, Item::SharedArea>::iterator Utility::destroyArea(std::un
 	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
 	{
 		p->second.internalAreas.erase(a->first);
-		p->second.visibleCell->areas.erase(a->first);
 	}
 	core->getGrid()->removeArea(a->second);
 	return core->getData()->areas.erase(a);

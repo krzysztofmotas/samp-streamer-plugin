@@ -9,7 +9,7 @@ add_subdirectory(utility)
 
 list(APPEND PLUGIN_SOURCES
 	cell.cpp
-	chunk-streamer.cpp
+	item-streamer.cpp
 	core.cpp
 	data.cpp
 	grid.cpp

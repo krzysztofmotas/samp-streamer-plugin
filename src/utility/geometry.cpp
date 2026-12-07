@@ -23,18 +23,8 @@ using namespace Utility;
 
 bool Utility::doesLineSegmentIntersectArea(const Eigen::Vector3f &lineSegmentStart, const Eigen::Vector3f &lineSegmentEnd, const Item::SharedArea &area)
 {
-	Eigen::Vector2f height = Eigen::Vector2f::Zero();
-	std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> position;
-	if (area->attach)
-	{
-		height = area->height;
-		position = area->attach->position;
-	}
-	else
-	{
-		height = area->height;
-		position = area->position;
-	}
+	const Eigen::Vector2f &height = area->height;
+	const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &position = area->attach ? area->attach->position : area->position;
 	switch (area->type)
 	{
 		case STREAMER_AREA_TYPE_CIRCLE:
@@ -71,18 +61,8 @@ bool Utility::doesLineSegmentIntersectArea(const Eigen::Vector3f &lineSegmentSta
 
 bool Utility::isPointInArea(const Eigen::Vector3f &point, const Item::SharedArea &area)
 {
-	Eigen::Vector2f height = Eigen::Vector2f::Zero();
-	std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> position;
-	if (area->attach)
-	{
-		height = area->attach->height;
-		position = area->attach->position;
-	}
-	else
-	{
-		height = area->height;
-		position = area->position;
-	}
+	const Eigen::Vector2f &height = area->attach ? area->attach->height : area->height;
+	const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &position = area->attach ? area->attach->position : area->position;
 	switch (area->type)
 	{
 		case STREAMER_AREA_TYPE_CIRCLE:
@@ -132,6 +112,65 @@ float Utility::getVerticalDistanceToRange(float z, const Eigen::Vector2f &height
 		return z - height[1];
 	}
 	return 0.0f;
+}
+
+void Utility::updateAreaBounds(const Item::SharedArea &area)
+{
+	const float margin = 0.01f;
+	const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &position = area->attach ? area->attach->position : area->position;
+	Eigen::Vector2f minimum = Eigen::Vector2f::Constant(std::numeric_limits<float>::infinity());
+	Eigen::Vector2f maximum = Eigen::Vector2f::Constant(-std::numeric_limits<float>::infinity());
+	switch (area->type)
+	{
+		case STREAMER_AREA_TYPE_CIRCLE:
+		case STREAMER_AREA_TYPE_CYLINDER:
+		{
+			const float radius = std::sqrt(area->comparableSize);
+			minimum = std::get<Eigen::Vector2f>(position) - Eigen::Vector2f::Constant(radius);
+			maximum = std::get<Eigen::Vector2f>(position) + Eigen::Vector2f::Constant(radius);
+			break;
+		}
+		case STREAMER_AREA_TYPE_SPHERE:
+		{
+			const float radius = std::sqrt(area->comparableSize);
+			const Eigen::Vector3f &center = std::get<Eigen::Vector3f>(position);
+			minimum = Eigen::Vector2f(center[0] - radius, center[1] - radius);
+			maximum = Eigen::Vector2f(center[0] + radius, center[1] + radius);
+			break;
+		}
+		case STREAMER_AREA_TYPE_RECTANGLE:
+		{
+			const Box2d &box = std::get<Box2d>(position);
+			minimum = box.min_corner().cwiseMin(box.max_corner());
+			maximum = box.min_corner().cwiseMax(box.max_corner());
+			break;
+		}
+		case STREAMER_AREA_TYPE_CUBOID:
+		{
+			const Box3d &box = std::get<Box3d>(position);
+			minimum = Eigen::Vector2f(std::min(box.min_corner()[0], box.max_corner()[0]), std::min(box.min_corner()[1], box.max_corner()[1]));
+			maximum = Eigen::Vector2f(std::max(box.min_corner()[0], box.max_corner()[0]), std::max(box.min_corner()[1], box.max_corner()[1]));
+			break;
+		}
+		case STREAMER_AREA_TYPE_POLYGON:
+		{
+			const Polygon2d &polygon = std::get<Polygon2d>(position);
+			for (std::vector<Eigen::Vector2f>::const_iterator p = polygon.outer().begin(); p != polygon.outer().end(); ++p)
+			{
+				minimum = minimum.cwiseMin(*p);
+				maximum = maximum.cwiseMax(*p);
+			}
+			break;
+		}
+	}
+	if (!(minimum.allFinite() && maximum.allFinite()))
+	{
+		area->boundsMin.fill(std::numeric_limits<float>::infinity());
+		area->boundsMax.fill(-std::numeric_limits<float>::infinity());
+		return;
+	}
+	area->boundsMin = minimum - Eigen::Vector2f::Constant(margin);
+	area->boundsMax = maximum + Eigen::Vector2f::Constant(margin);
 }
 
 void Utility::constructAttachedArea(const Item::SharedArea &area, const std::variant<float, Eigen::Vector3f, Eigen::Vector4f> &orientation, const Eigen::Vector3f location)

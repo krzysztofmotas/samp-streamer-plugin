@@ -14,20 +14,19 @@
  * limitations under the License.
  */
 
-#ifndef CHUNK_STREAMER_H
-#define CHUNK_STREAMER_H
+#ifndef ITEM_STREAMER_H
+#define ITEM_STREAMER_H
 
 #include "cell.h"
 #include "player.h"
-#include "streamer.h"
 #include "streaming/stream-mode.h"
 
 #include <vector>
 
-class ChunkStreamer : public Streamer
+class ItemStreamer
 {
 public:
-	ChunkStreamer();
+	ItemStreamer();
 
 	inline bool getChunkStreamingEnabled()
 	{
@@ -70,6 +69,9 @@ private:
 
 	template<typename Traits>
 	void streamItems(Player &player, Streaming::StreamMode mode);
+
+	template<typename Traits>
+	void streamPendingItems(Player &player, Streaming::StreamMode mode);
 
 	template<typename Traits>
 	void destroyItem(Player &player, std::unordered_map<int, int>::iterator internalItem);

@@ -29,9 +29,8 @@ public:
 	CellId cellId;
 	int references;
 
-	std::unordered_map<int, Item::SharedArea> areas;
-
 	Streaming::CellItemList<Item::Actor> actors;
+	Streaming::CellItemList<Item::Area> areas;
 	Streaming::CellItemList<Item::Checkpoint> checkpoints;
 	Streaming::CellItemList<Item::MapIcon> mapIcons;
 	Streaming::CellItemList<Item::Object> objects;

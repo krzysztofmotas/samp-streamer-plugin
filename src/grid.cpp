@@ -145,58 +145,60 @@ void Grid::removeTextLabel(const Item::SharedTextLabel &textLabel, bool reassign
 	removeItem<Streaming::TextLabelTraits>(textLabel, reassign);
 }
 
+Eigen::Vector2f Grid::getAreaCentroid(const Item::SharedArea &area)
+{
+	const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &position = area->attach ? area->attach->position : area->position;
+	Eigen::Vector2f centroid = Eigen::Vector2f::Zero();
+	switch (area->type)
+	{
+		case STREAMER_AREA_TYPE_CIRCLE:
+		case STREAMER_AREA_TYPE_CYLINDER:
+		{
+			centroid = std::get<Eigen::Vector2f>(position);
+			break;
+		}
+		case STREAMER_AREA_TYPE_SPHERE:
+		{
+			centroid = Eigen::Vector2f(std::get<Eigen::Vector3f>(position)[0], std::get<Eigen::Vector3f>(position)[1]);
+			break;
+		}
+		case STREAMER_AREA_TYPE_RECTANGLE:
+		{
+			boost::geometry::centroid(std::get<Box2d>(position), centroid);
+			break;
+		}
+		case STREAMER_AREA_TYPE_CUBOID:
+		{
+			Eigen::Vector3f point = boost::geometry::return_centroid<Eigen::Vector3f>(std::get<Box3d>(position));
+			centroid = Eigen::Vector2f(point[0], point[1]);
+			break;
+		}
+		case STREAMER_AREA_TYPE_POLYGON:
+		{
+			boost::geometry::centroid(std::get<Polygon2d>(position), centroid);
+			break;
+		}
+	}
+	return centroid;
+}
+
 void Grid::addArea(const Item::SharedArea &area)
 {
+	if (area->attach)
+	{
+		area->attach->sourceKnown = false;
+	}
+	Utility::updateAreaBounds(area);
 	if (area->comparableSize > cellDistance)
 	{
-		globalCell->areas.insert(std::make_pair(area->areaId, area));
+		globalCell->areas.add(area);
 		area->cell.reset();
 	}
 	else
 	{
-		Eigen::Vector2f centroid = Eigen::Vector2f::Zero();
-		std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> position;
-		if (area->attach)
-		{
-			position = area->attach->position;
-		}
-		else
-		{
-			position = area->position;
-		}
-		switch (area->type)
-		{
-			case STREAMER_AREA_TYPE_CIRCLE:
-			case STREAMER_AREA_TYPE_CYLINDER:
-			{
-				centroid = Eigen::Vector2f(std::get<Eigen::Vector2f>(position));
-				break;
-			}
-			case STREAMER_AREA_TYPE_SPHERE:
-			{
-				centroid = Eigen::Vector2f(std::get<Eigen::Vector3f>(position)[0], std::get<Eigen::Vector3f>(position)[1]);
-				break;
-			}
-			case STREAMER_AREA_TYPE_RECTANGLE:
-			{
-				boost::geometry::centroid(std::get<Box2d>(position), centroid);
-				break;
-			}
-			case STREAMER_AREA_TYPE_CUBOID:
-			{
-				Eigen::Vector3f point = boost::geometry::return_centroid<Eigen::Vector3f>(std::get<Box3d>(position));
-				centroid = Eigen::Vector2f(point[0], point[1]);
-				break;
-			}
-			case STREAMER_AREA_TYPE_POLYGON:
-			{
-				boost::geometry::centroid(std::get<Polygon2d>(position), centroid);
-				break;
-			}
-		}
-		CellId cellId = getCellId(centroid);
-		cells[cellId]->areas.insert(std::make_pair(area->areaId, area));
-		area->cell = cells[cellId];
+		const SharedCell &cell = cells[getCellId(getAreaCentroid(area))];
+		cell->areas.add(area);
+		area->cell = cell;
 	}
 }
 
@@ -206,39 +208,27 @@ void Grid::removeArea(const Item::SharedArea &area, bool reassign)
 	if (area->cell)
 	{
 		std::unordered_map<CellId, SharedCell, pair_hash>::iterator c = cells.find(area->cell->cellId);
-		if (c != cells.end())
+		if (c != cells.end() && c->second->areas.remove(area))
 		{
-			std::unordered_map<int, Item::SharedArea>::iterator a = c->second->areas.find(area->areaId);
-			if (a != c->second->areas.end())
-			{
-				c->second->areas.erase(a);
-				eraseCellIfEmpty(c->second);
-				found = true;
-			}
+			eraseCellIfEmpty(c->second);
+			found = true;
 		}
 	}
 	else
 	{
-		std::unordered_map<int, Item::SharedArea>::iterator a = globalCell->areas.find(area->areaId);
-		if (a != globalCell->areas.end())
-		{
-			globalCell->areas.erase(a);
-			found = true;
-		}
+		found = globalCell->areas.remove(area);
 	}
-	if (found)
+	if (!found)
 	{
-		if (reassign)
-		{
-			addArea(area);
-		}
-		else
-		{
-			if (area->attach)
-			{
-				core->getStreamer()->attachedAreas.erase(area);
-			}
-		}
+		return;
+	}
+	if (reassign)
+	{
+		addArea(area);
+	}
+	else if (area->attach)
+	{
+		core->getStreamer()->attachedAreas.erase(area);
 	}
 }
 
@@ -301,48 +291,17 @@ CellId Grid::getCellId(const Eigen::Vector2f &position, bool insert)
 	return cellId;
 }
 
-void Grid::processDiscoveredCellsForPlayer(Player &player, std::vector<SharedCell> &playerCells, const Streaming::CellIdSet &discoveredCells)
-{
-	if (player.enabledItems[STREAMER_TYPE_AREA])
-	{
-		playerCells.push_back(std::make_shared<Cell>());
-		std::unordered_map<int, Item::SharedArea>::iterator a = player.visibleCell->areas.begin();
-		while (a != player.visibleCell->areas.end())
-		{
-			if (a->second->cell)
-			{
-				if (discoveredCells.contains(a->second->cell->cellId))
-				{
-					a = player.visibleCell->areas.erase(a);
-				}
-				else
-				{
-					++a;
-				}
-			}
-			else
-			{
-				a = player.visibleCell->areas.erase(a);
-			}
-		}
-		playerCells.back()->areas.swap(player.visibleCell->areas);
-	}
-}
-
 void Grid::findAllCellsForPlayer(Player &player, std::vector<SharedCell> &playerCells)
 {
-	Streaming::CellIdSet discoveredCells;
 	for (int i = 0; i < translationMatrix.cols(); ++i)
 	{
 		Eigen::Vector2f position = Eigen::Vector2f(player.position[0], player.position[1]) + translationMatrix.col(i);
 		std::unordered_map<CellId, SharedCell, pair_hash>::iterator c = cells.find(getCellId(position, false));
 		if (c != cells.end())
 		{
-			discoveredCells.insert(c->first);
 			playerCells.push_back(c->second);
 		}
 	}
-	processDiscoveredCellsForPlayer(player, playerCells, discoveredCells);
 	playerCells.push_back(globalCell);
 }
 

@@ -19,6 +19,7 @@
 #include "streamer.h"
 #include "core.h"
 #include "profiler.h"
+#include "streaming/conditions.h"
 #include "streaming/item-traits.h"
 
 Streamer::Streamer()
@@ -83,14 +84,14 @@ void Streamer::startAutomaticUpdate()
 					}
 					p->second.tickCount = 0;
 				}
-				if (core->getChunkStreamer()->getChunkStreamingEnabled() && p->second.processingChunks.any())
+				if (core->getItemStreamer()->getChunkStreamingEnabled() && p->second.processingChunks.any())
 				{
 					if (!updatedActiveItems)
 					{
 						processActiveItems();
 						updatedActiveItems = true;
 					}
-					core->getChunkStreamer()->performPlayerChunkUpdate(p->second, true);
+					core->getItemStreamer()->performPlayerChunkUpdate(p->second, true);
 				}
 			}
 		}
@@ -164,9 +165,9 @@ void Streamer::startManualUpdate(Player &player, int type)
 	}
 	processActiveItems();
 	performPlayerUpdate(player, false);
-	if (core->getChunkStreamer()->getChunkStreamingEnabled())
+	if (core->getItemStreamer()->getChunkStreamingEnabled())
 	{
-		core->getChunkStreamer()->performPlayerChunkUpdate(player, false);
+		core->getItemStreamer()->performPlayerChunkUpdate(player, false);
 	}
 	player.enabledItems = enabledItems;
 }
@@ -279,7 +280,7 @@ void Streamer::performPlayerUpdate(Player &player, bool automatic)
 					{
 						if (!core->getData()->objects.empty() && player.enabledItems[STREAMER_TYPE_OBJECT])
 						{
-							core->getChunkStreamer()->updateItems<Streaming::ObjectTraits>(player, cells, !core->getChunkStreamer()->getChunkStreamingEnabled());
+							core->getItemStreamer()->updateItems<Streaming::ObjectTraits>(player, cells, !core->getItemStreamer()->getChunkStreamingEnabled());
 						}
 						break;
 					}
@@ -303,7 +304,7 @@ void Streamer::performPlayerUpdate(Player &player, bool automatic)
 					{
 						if (!core->getData()->pickups.empty() && player.enabledItems[STREAMER_TYPE_PICKUP])
 						{
-							core->getChunkStreamer()->updateItems<Streaming::PickupTraits>(player, cells, true);
+							core->getItemStreamer()->updateItems<Streaming::PickupTraits>(player, cells, true);
 						}
 						break;
 					}
@@ -311,7 +312,7 @@ void Streamer::performPlayerUpdate(Player &player, bool automatic)
 					{
 						if (!core->getData()->mapIcons.empty() && player.enabledItems[STREAMER_TYPE_MAP_ICON])
 						{
-							core->getChunkStreamer()->updateItems<Streaming::MapIconTraits>(player, cells, !core->getChunkStreamer()->getChunkStreamingEnabled());
+							core->getItemStreamer()->updateItems<Streaming::MapIconTraits>(player, cells, !core->getItemStreamer()->getChunkStreamingEnabled());
 						}
 						break;
 					}
@@ -319,7 +320,7 @@ void Streamer::performPlayerUpdate(Player &player, bool automatic)
 					{
 						if (!core->getData()->textLabels.empty() && player.enabledItems[STREAMER_TYPE_3D_TEXT_LABEL])
 						{
-							core->getChunkStreamer()->updateItems<Streaming::TextLabelTraits>(player, cells, !core->getChunkStreamer()->getChunkStreamingEnabled());
+							core->getItemStreamer()->updateItems<Streaming::TextLabelTraits>(player, cells, !core->getItemStreamer()->getChunkStreamingEnabled());
 						}
 						break;
 					}
@@ -344,7 +345,7 @@ void Streamer::performPlayerUpdate(Player &player, bool automatic)
 		}
 		if (!update && idle && !core->getData()->pickups.empty() && player.enabledItems[STREAMER_TYPE_PICKUP])
 		{
-			core->getChunkStreamer()->updateItems<Streaming::PickupTraits>(player, cells, true);
+			core->getItemStreamer()->updateItems<Streaming::PickupTraits>(player, cells, true);
 		}
 		if (!delta.isZero())
 		{
@@ -487,7 +488,7 @@ void Streamer::processSingleVisibleItem(Player &player, const std::vector<Shared
 		{
 			visibleItemSeen = true;
 		}
-		if (!isItemInStreamRange<Traits>(player, *item, radiusMultiplier, distance))
+		if (!Streaming::isItemInStreamRange<Traits>(player, *item, radiusMultiplier, distance))
 		{
 			if (itemId == visibleItem)
 			{
@@ -563,7 +564,7 @@ void Streamer::discoverActors(Player &player, const std::vector<SharedCell> &cel
 					if (d == core->getData()->discoveredActors.end())
 					{
 						const int playerWorldId = *w == -1 ? -1 : player.worldId;
-						if (doesPlayerSatisfyConditions((*a)->players, player.playerId, (*a)->interiors, player.interiorId, (*a)->worlds, playerWorldId, (*a)->areas, player.internalAreas, (*a)->inverseAreaChecking))
+						if (Streaming::doesPlayerSatisfyConditions((*a)->players, player.playerId, (*a)->interiors, player.interiorId, (*a)->worlds, playerWorldId, (*a)->areas, player.internalAreas, (*a)->inverseAreaChecking))
 						{
 							if ((*a)->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF || boost::geometry::comparable_distance(player.position, Eigen::Vector3f((*a)->position + (*a)->positionOffset)) < ((*a)->comparableStreamDistance * player.radiusMultipliers[STREAMER_TYPE_ACTOR]))
 							{
@@ -626,20 +627,44 @@ void Streamer::streamActors()
 void Streamer::processAreas(Player &player, const std::vector<SharedCell> &cells)
 {
 	Profiler::Scope profilerScope(Profiler::SECTION_AREAS);
-	int state = ompgdk::GetPlayerState(player.playerId);
+	const int state = ompgdk::GetPlayerState(player.playerId);
 	for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
 	{
-		for (std::unordered_map<int, Item::SharedArea>::const_iterator a = (*c)->areas.begin(); a != (*c)->areas.end(); ++a)
+		const std::vector<Item::SharedArea> &cellAreas = (*c)->areas.get();
+		for (std::vector<Item::SharedArea>::const_iterator a = cellAreas.begin(); a != cellAreas.end(); ++a)
 		{
-			Streamer::processPlayerArea(player, a->second, state);
+			if (Utility::isPointInAreaBounds(player.position, **a))
+			{
+				processPlayerArea(player, *a, state);
+			}
 		}
+	}
+	if (player.internalAreas.empty())
+	{
+		return;
+	}
+	pendingAreaIds.assign(player.internalAreas.begin(), player.internalAreas.end());
+	for (std::vector<int>::const_iterator i = pendingAreaIds.begin(); i != pendingAreaIds.end(); ++i)
+	{
+		std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(*i);
+		if (a == core->getData()->areas.end())
+		{
+			continue;
+		}
+		const Cell *areaCell = a->second->cell.get();
+		const bool inCells = !areaCell || std::find_if(cells.begin(), cells.end(), [areaCell](const SharedCell &cell) { return cell.get() == areaCell; }) != cells.end();
+		if (inCells && Utility::isPointInAreaBounds(player.position, *a->second))
+		{
+			continue;
+		}
+		processPlayerArea(player, a->second, state);
 	}
 }
 
 bool Streamer::processPlayerArea(Player &player, const Item::SharedArea &a, const int state)
 {
 	bool inArea = false;
-	if (doesPlayerSatisfyConditions(a->players, player.playerId, a->interiors, player.interiorId, a->worlds, player.worldId) && ((!a->spectateMode && state != PlayerState::PlayerState_Spectating) || a->spectateMode))
+	if (Streaming::doesPlayerSatisfyConditions(a->players, player.playerId, a->interiors, player.interiorId, a->worlds, player.worldId) && ((!a->spectateMode && state != PlayerState::PlayerState_Spectating) || a->spectateMode))
 	{
 		inArea = Utility::isPointInArea(player.position, a);
 	}
@@ -650,10 +675,6 @@ bool Streamer::processPlayerArea(Player &player, const Item::SharedArea &a, cons
 		{
 			player.internalAreas.insert(a->areaId);
 			areaEnterCallbacks.insert(std::make_pair(a->priority, std::make_tuple(a->areaId, player.playerId)));
-		}
-		if (a->cell)
-		{
-			player.visibleCell->areas.insert(std::make_pair(a->areaId, a));
 		}
 	}
 	else
@@ -734,114 +755,196 @@ void Streamer::processMovingObjects()
 	}
 }
 
+static bool readAreaAttachSource(Streaming::AttachmentCache &cache, const Item::SharedArea &area, Eigen::Vector3f &location, std::variant<float, Eigen::Vector3f, Eigen::Vector4f> &orientation)
+{
+	const Item::Area::Attach &attach = *area->attach;
+	const bool needsOrientation = !attach.positionOffset.isZero();
+	if ((std::get<0>(attach.object) != INVALID_OBJECT_ID && std::get<1>(attach.object) != STREAMER_OBJECT_TYPE_DYNAMIC) || (std::get<0>(attach.object) != INVALID_STREAMER_ID && std::get<1>(attach.object) == STREAMER_OBJECT_TYPE_DYNAMIC))
+	{
+		switch (std::get<1>(attach.object))
+		{
+			case STREAMER_OBJECT_TYPE_GLOBAL:
+			{
+				Eigen::Vector3f rotation = Eigen::Vector3f::Zero();
+				const bool valid = ompgdk::GetObjectPos(std::get<0>(attach.object), &location[0], &location[1], &location[2]);
+				if (needsOrientation)
+				{
+					ompgdk::GetObjectRot(std::get<0>(attach.object), &rotation[0], &rotation[1], &rotation[2]);
+				}
+				orientation = rotation;
+				return valid;
+			}
+			case STREAMER_OBJECT_TYPE_PLAYER:
+			{
+				Eigen::Vector3f rotation = Eigen::Vector3f::Zero();
+				const bool valid = ompgdk::GetPlayerObjectPos(std::get<2>(attach.object), std::get<0>(attach.object), &location[0], &location[1], &location[2]);
+				if (needsOrientation)
+				{
+					ompgdk::GetPlayerObjectRot(std::get<2>(attach.object), std::get<0>(attach.object), &rotation[0], &rotation[1], &rotation[2]);
+				}
+				orientation = rotation;
+				return valid;
+			}
+			case STREAMER_OBJECT_TYPE_DYNAMIC:
+			{
+				std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(std::get<0>(attach.object));
+				if (o == core->getData()->objects.end())
+				{
+					return false;
+				}
+				location = o->second->position;
+				orientation = needsOrientation ? o->second->rotation : Eigen::Vector3f(Eigen::Vector3f::Zero());
+				return true;
+			}
+		}
+		return false;
+	}
+	if (attach.player != INVALID_PLAYER_ID)
+	{
+		int worldId = 0;
+		const bool valid = cache.getPlayerPosition(attach.player, location, worldId);
+		float heading = 0.0f;
+		if (needsOrientation)
+		{
+			ompgdk::GetPlayerFacingAngle(attach.player, &heading);
+		}
+		orientation = heading;
+		return valid;
+	}
+	if (attach.vehicle != INVALID_VEHICLE_ID)
+	{
+		int worldId = 0;
+		const bool valid = cache.getVehiclePosition(attach.vehicle, location, worldId);
+		if (!needsOrientation)
+		{
+			orientation = 0.0f;
+		}
+		else if (!cache.isVehicleDriven(attach.vehicle))
+		{
+			float heading = 0.0f;
+			ompgdk::GetVehicleZAngle(attach.vehicle, &heading);
+			orientation = heading;
+		}
+		else
+		{
+			Eigen::Vector4f quaternion = Eigen::Vector4f::Zero();
+			ompgdk::GetVehicleRotationQuat(attach.vehicle, &quaternion[0], &quaternion[1], &quaternion[2], &quaternion[3]);
+			orientation = quaternion;
+		}
+		return valid;
+	}
+	return false;
+}
+
+static std::array<float, 9> getAreaAttachSourceKey(bool valid, const Eigen::Vector3f &location, const std::variant<float, Eigen::Vector3f, Eigen::Vector4f> &orientation)
+{
+	std::array<float, 9> key = {};
+	key[0] = valid ? 1.0f : 0.0f;
+	if (!valid)
+	{
+		return key;
+	}
+	key[1] = location[0];
+	key[2] = location[1];
+	key[3] = location[2];
+	key[4] = static_cast<float>(orientation.index());
+	switch (orientation.index())
+	{
+		case 0:
+		{
+			key[5] = std::get<float>(orientation);
+			break;
+		}
+		case 1:
+		{
+			const Eigen::Vector3f &rotation = std::get<Eigen::Vector3f>(orientation);
+			key[5] = rotation[0];
+			key[6] = rotation[1];
+			key[7] = rotation[2];
+			break;
+		}
+		case 2:
+		{
+			const Eigen::Vector4f &quaternion = std::get<Eigen::Vector4f>(orientation);
+			key[5] = quaternion[0];
+			key[6] = quaternion[1];
+			key[7] = quaternion[2];
+			key[8] = quaternion[3];
+			break;
+		}
+	}
+	return key;
+}
+
+static void invalidateAttachedAreaPosition(const Item::SharedArea &area)
+{
+	switch (area->type)
+	{
+		case STREAMER_AREA_TYPE_CIRCLE:
+		case STREAMER_AREA_TYPE_CYLINDER:
+		{
+			std::get<Eigen::Vector2f>(area->attach->position).fill(std::numeric_limits<float>::infinity());
+			break;
+		}
+		case STREAMER_AREA_TYPE_SPHERE:
+		{
+			std::get<Eigen::Vector3f>(area->attach->position).fill(std::numeric_limits<float>::infinity());
+			break;
+		}
+		case STREAMER_AREA_TYPE_RECTANGLE:
+		{
+			std::get<Box2d>(area->attach->position).min_corner().fill(std::numeric_limits<float>::infinity());
+			std::get<Box2d>(area->attach->position).max_corner().fill(std::numeric_limits<float>::infinity());
+			break;
+		}
+		case STREAMER_AREA_TYPE_CUBOID:
+		{
+			std::get<Box3d>(area->attach->position).min_corner().fill(std::numeric_limits<float>::infinity());
+			std::get<Box3d>(area->attach->position).max_corner().fill(std::numeric_limits<float>::infinity());
+			break;
+		}
+		case STREAMER_AREA_TYPE_POLYGON:
+		{
+			std::get<Polygon2d>(area->attach->position).clear();
+			break;
+		}
+	}
+}
+
 void Streamer::processAttachedAreas()
 {
 	Profiler::Scope profilerScope(Profiler::SECTION_ATTACHED_AREAS);
-	for (std::unordered_set<Item::SharedArea>::iterator a = attachedAreas.begin(); a != attachedAreas.end(); ++a)
+	for (std::unordered_set<Item::SharedArea>::const_iterator a = attachedAreas.begin(); a != attachedAreas.end(); ++a)
 	{
-		if ((*a)->attach)
+		const Item::SharedArea &area = *a;
+		if (!area->attach)
 		{
-			bool adjust = false;
-			if ((std::get<0>((*a)->attach->object) != INVALID_OBJECT_ID && std::get<1>((*a)->attach->object) != STREAMER_OBJECT_TYPE_DYNAMIC) || (std::get<0>((*a)->attach->object) != INVALID_STREAMER_ID && std::get<1>((*a)->attach->object) == STREAMER_OBJECT_TYPE_DYNAMIC))
+			continue;
+		}
+		Eigen::Vector3f location = Eigen::Vector3f::Zero();
+		std::variant<float, Eigen::Vector3f, Eigen::Vector4f> orientation(0.0f);
+		const bool valid = readAreaAttachSource(attachmentCache, area, location, orientation);
+		const std::array<float, 9> source = getAreaAttachSourceKey(valid, location, orientation);
+		if (area->attach->sourceKnown && area->attach->source == source)
+		{
+			continue;
+		}
+		if (valid)
+		{
+			Utility::constructAttachedArea(area, orientation, location);
+			Utility::updateAreaBounds(area);
+			if (area->cell && core->getGrid()->hasCellChanged(area->cell, core->getGrid()->getAreaCentroid(area)))
 			{
-				switch (std::get<1>((*a)->attach->object))
-				{
-					case STREAMER_OBJECT_TYPE_GLOBAL:
-					{
-						Eigen::Vector3f position = Eigen::Vector3f::Zero(), rotation = Eigen::Vector3f::Zero();
-						adjust = ompgdk::GetObjectPos(std::get<0>((*a)->attach->object), &position[0], &position[1], &position[2]);
-						ompgdk::GetObjectRot(std::get<0>((*a)->attach->object), &rotation[0], &rotation[1], &rotation[2]);
-						Utility::constructAttachedArea(*a, std::variant<float, Eigen::Vector3f, Eigen::Vector4f>(rotation), position);
-						break;
-					}
-					case STREAMER_OBJECT_TYPE_PLAYER:
-					{
-						Eigen::Vector3f position = Eigen::Vector3f::Zero(), rotation = Eigen::Vector3f::Zero();
-						adjust = ompgdk::GetPlayerObjectPos(std::get<2>((*a)->attach->object), std::get<0>((*a)->attach->object), &position[0], &position[1], &position[2]);
-						ompgdk::GetPlayerObjectRot(std::get<2>((*a)->attach->object), std::get<0>((*a)->attach->object), &rotation[0], &rotation[1], &rotation[2]);
-						Utility::constructAttachedArea(*a, std::variant<float, Eigen::Vector3f, Eigen::Vector4f>(rotation), position);
-						break;
-					}
-					case STREAMER_OBJECT_TYPE_DYNAMIC:
-					{
-						std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(std::get<0>((*a)->attach->object));
-						if (o != core->getData()->objects.end())
-						{
-							Utility::constructAttachedArea(*a, std::variant<float, Eigen::Vector3f, Eigen::Vector4f>(o->second->rotation), o->second->position);
-							adjust = true;
-						}
-						break;
-					}
-				}
-			}
-			else if ((*a)->attach->player != INVALID_PLAYER_ID)
-			{
-				float heading = 0.0f;
-				Eigen::Vector3f position = Eigen::Vector3f::Zero();
-				adjust = ompgdk::GetPlayerPos((*a)->attach->player, &position[0], &position[1], &position[2]);
-				ompgdk::GetPlayerFacingAngle((*a)->attach->player, &heading);
-				Utility::constructAttachedArea(*a, std::variant<float, Eigen::Vector3f, Eigen::Vector4f>(heading), position);
-			}
-			else if ((*a)->attach->vehicle != INVALID_VEHICLE_ID)
-			{
-				const bool occupied = attachmentCache.isVehicleDriven((*a)->attach->vehicle);
-				Eigen::Vector3f position = Eigen::Vector3f::Zero();
-				adjust = ompgdk::GetVehiclePos((*a)->attach->vehicle, &position[0], &position[1], &position[2]);
-				if (!occupied)
-				{
-					float heading = 0.0f;
-					ompgdk::GetVehicleZAngle((*a)->attach->vehicle, &heading);
-					Utility::constructAttachedArea(*a, std::variant<float, Eigen::Vector3f, Eigen::Vector4f>(heading), position);
-				}
-				else
-				{
-					Eigen::Vector4f quaternion = Eigen::Vector4f::Zero();
-					ompgdk::GetVehicleRotationQuat((*a)->attach->vehicle, &quaternion[0], &quaternion[1], &quaternion[2], &quaternion[3]);
-					Utility::constructAttachedArea(*a, std::variant<float, Eigen::Vector3f, Eigen::Vector4f>(quaternion), position);
-				}
-			}
-			if (adjust)
-			{
-				if ((*a)->cell)
-				{
-					core->getGrid()->removeArea(*a, true);
-				}
-			}
-			else
-			{
-				switch ((*a)->type)
-				{
-					case STREAMER_AREA_TYPE_CIRCLE:
-					case STREAMER_AREA_TYPE_CYLINDER:
-					{
-						std::get<Eigen::Vector2f>((*a)->attach->position).fill(std::numeric_limits<float>::infinity());
-						break;
-					}
-					case STREAMER_AREA_TYPE_SPHERE:
-					{
-						std::get<Eigen::Vector3f>((*a)->attach->position).fill(std::numeric_limits<float>::infinity());
-						break;
-					}
-					case STREAMER_AREA_TYPE_RECTANGLE:
-					{
-						std::get<Box2d>((*a)->attach->position).min_corner().fill(std::numeric_limits<float>::infinity());
-						std::get<Box2d>((*a)->attach->position).max_corner().fill(std::numeric_limits<float>::infinity());
-						break;
-					}
-					case STREAMER_AREA_TYPE_CUBOID:
-					{
-						std::get<Box3d>((*a)->attach->position).min_corner().fill(std::numeric_limits<float>::infinity());
-						std::get<Box3d>((*a)->attach->position).max_corner().fill(std::numeric_limits<float>::infinity());
-						break;
-					}
-					case STREAMER_AREA_TYPE_POLYGON:
-					{
-						std::get<Polygon2d>((*a)->attach->position).clear();
-						break;
-					}
-				}
+				core->getGrid()->removeArea(area, true);
 			}
 		}
+		else
+		{
+			invalidateAttachedAreaPosition(area);
+			Utility::updateAreaBounds(area);
+		}
+		area->attach->source = source;
+		area->attach->sourceKnown = true;
 	}
 }
 

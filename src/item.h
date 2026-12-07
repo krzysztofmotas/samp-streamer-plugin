@@ -20,6 +20,8 @@
 #include "cell.h"
 #include "identifier.h"
 
+#include <array>
+
 namespace Item
 {
 	struct Actor
@@ -78,7 +80,10 @@ namespace Item
 
 		AMX *amx;
 		int areaId;
+		Eigen::Vector2f boundsMax;
+		Eigen::Vector2f boundsMin;
 		SharedCell cell;
+		std::size_t cellIndex;
 		float comparableSize;
 		Eigen::Vector2f height;
 		int priority;
@@ -99,6 +104,8 @@ namespace Item
 			std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> position;
 			Eigen::Vector3f positionOffset;
 			int references;
+			std::array<float, 9> source;
+			bool sourceKnown;
 			int vehicle;
 
 			EIGEN_MAKE_ALIGNED_OPERATOR_NEW

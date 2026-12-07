@@ -1451,6 +1451,10 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[2]));
 			if (a != core->getData()->areas.end())
 			{
+				if (a->second->attach)
+				{
+					a->second->attach->sourceKnown = false;
+				}
 				switch (static_cast<int>(params[3]))
 				{
 					case AttachOffsetX:

@@ -175,7 +175,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_QueueObjectDiscovery(AMX *amx, cell *para
 	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
 	if (p != core->getData()->players.end())
 	{
-		if (!core->getChunkStreamer()->getChunkStreamingEnabled())
+		if (!core->getItemStreamer()->getChunkStreamingEnabled())
 		{
 			Utility::logError("Streamer_QueueObjectDiscovery: Chunk streaming is not enabled.");
 			return 0;
@@ -197,7 +197,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_QueueObjectDiscovery(AMX *amx, cell *para
 		core->getGrid()->findAllCellsForPlayer(p->second, cells);
 		if (!cells.empty())
 		{
-			core->getChunkStreamer()->updateItems<Streaming::ObjectTraits>(p->second, cells, false);
+			core->getItemStreamer()->updateItems<Streaming::ObjectTraits>(p->second, cells, false);
 		}
 		p->second.position = savedPosition;
 		p->second.worldId = savedWorldId;

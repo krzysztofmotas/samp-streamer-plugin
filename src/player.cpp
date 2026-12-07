@@ -59,7 +59,6 @@ Player::Player(int id)
 	tickRate = 50;
 	updateUsingCameraPosition = false;
 	updateWhenIdle = false;
-	visibleCell = std::make_shared<Cell>();
 	visibleCheckpoint = 0;
 	visibleRaceCheckpoint = 0;
 	worldId = 0;
