@@ -57,6 +57,12 @@ public:
 
 	void rebuildGrid();
 
+	template<typename Traits>
+	void addItem(const typename Traits::SharedItem &item);
+
+	template<typename Traits>
+	void removeItem(const typename Traits::SharedItem &item, bool reassign);
+
 	void removeActor(const Item::SharedActor &actor, bool reassign = false);
 	void removeArea(const Item::SharedArea &area, bool reassign = false);
 	void removeCheckpoint(const Item::SharedCheckpoint &checkpoint, bool reassign = false);
@@ -99,6 +105,7 @@ private:
 	}
 
 	CellId getCellId(const Eigen::Vector2f &position, bool insert = true);
+
 	void processDiscoveredCellsForPlayer(Player &player, std::vector<SharedCell> &playerCells, const Streaming::CellIdSet &discoveredCells);
 };
 

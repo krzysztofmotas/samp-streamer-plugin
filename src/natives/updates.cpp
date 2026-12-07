@@ -19,6 +19,7 @@
 #include "../natives.h"
 #include "../core.h"
 #include "../utility.h"
+#include "../streaming/item-traits.h"
 
 cell AMX_NATIVE_CALL Natives::Streamer_ProcessActiveItems(AMX *amx, cell *params)
 {
@@ -196,25 +197,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_QueueObjectDiscovery(AMX *amx, cell *para
 		core->getGrid()->findAllCellsForPlayer(p->second, cells);
 		if (!cells.empty())
 		{
-			core->getChunkStreamer()->discoverObjects(p->second, cells);
-		}
-		// discoverObjects only visits the cells around the queued position, so objects
-		// streamed in elsewhere would stay and keep the client's object slots full.
-		std::unordered_set<int> keptObjects;
-		for (std::vector<Streaming::ExistingItem>::const_iterator e = p->second.existingObjects.get().begin(); e != p->second.existingObjects.get().end(); ++e)
-		{
-			keptObjects.insert(e->id);
-		}
-		for (std::unordered_map<int, int>::const_iterator i = p->second.internalObjects.begin(); i != p->second.internalObjects.end(); ++i)
-		{
-			if (keptObjects.find(i->first) == keptObjects.end())
-			{
-				p->second.removedObjects.insert(i->first);
-			}
-		}
-		if (!p->second.removedObjects.empty())
-		{
-			p->second.processingChunks.set(STREAMER_TYPE_OBJECT);
+			core->getChunkStreamer()->updateItems<Streaming::ObjectTraits>(p->second, cells, false);
 		}
 		p->second.position = savedPosition;
 		p->second.worldId = savedWorldId;

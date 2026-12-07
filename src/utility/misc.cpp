@@ -18,8 +18,33 @@
 
 #include "misc.h"
 #include "../core.h"
+#include "../streaming/item-traits.h"
 
 using namespace Utility;
+
+template<typename Traits>
+static typename std::unordered_map<int, typename Traits::SharedItem>::iterator destroyStreamedItem(typename std::unordered_map<int, typename Traits::SharedItem>::iterator item)
+{
+	Traits::ItemType::identifier.remove(item->first, Traits::items().size());
+	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
+	{
+		typename Item::Bimap<typename Traits::SharedItem>::Type &discoveredItems = Traits::discoveredItems(p->second);
+		typename Item::Bimap<typename Traits::SharedItem>::Type::right_iterator d = discoveredItems.right.find(std::make_tuple(item->first, item->second));
+		if (d != discoveredItems.right.end())
+		{
+			discoveredItems.right.erase(d);
+		}
+		Traits::existingItems(p->second).remove(item->first);
+		std::unordered_map<int, int>::iterator i = Traits::internalItems(p->second).find(item->first);
+		if (i != Traits::internalItems(p->second).end())
+		{
+			Traits::destroy(p->second, i);
+		}
+		Traits::removedItems(p->second).erase(item->first);
+	}
+	core->getGrid()->removeItem<Traits>(item->second, false);
+	return Traits::items().erase(item);
+}
 
 std::unordered_map<int, Item::SharedActor>::iterator Utility::destroyActor(std::unordered_map<int, Item::SharedActor>::iterator a)
 {
@@ -65,7 +90,6 @@ std::unordered_map<int, Item::SharedCheckpoint>::iterator Utility::destroyCheckp
 			p->second.activeCheckpoint = 0;
 			p->second.visibleCheckpoint = 0;
 		}
-		p->second.visibleCell->checkpoints.erase(c->first);
 	}
 	core->getGrid()->removeCheckpoint(c->second);
 	return core->getData()->checkpoints.erase(c);
@@ -73,76 +97,17 @@ std::unordered_map<int, Item::SharedCheckpoint>::iterator Utility::destroyCheckp
 
 std::unordered_map<int, Item::SharedMapIcon>::iterator Utility::destroyMapIcon(std::unordered_map<int, Item::SharedMapIcon>::iterator m)
 {
-	Item::MapIcon::identifier.remove(m->first, core->getData()->mapIcons.size());
-	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-	{
-		Item::Bimap<Item::SharedMapIcon>::Type::right_iterator d = p->second.discoveredMapIcons.right.find(std::make_tuple(m->first, m->second));
-		if (d != p->second.discoveredMapIcons.right.end())
-		{
-			p->second.discoveredMapIcons.right.erase(d);
-		}
-		p->second.existingMapIcons.remove(m->first);
-		std::unordered_map<int, int>::iterator i = p->second.internalMapIcons.find(m->first);
-		if (i != p->second.internalMapIcons.end())
-		{
-			ompgdk::RemovePlayerMapIcon(p->first, i->second);
-			p->second.mapIconIdentifier.remove(i->second, p->second.internalMapIcons.size());
-			p->second.internalMapIcons.erase(i);
-		}
-		std::unordered_set<int>::iterator r = p->second.removedMapIcons.find(m->first);
-		if (r != p->second.removedMapIcons.end())
-		{
-			p->second.removedMapIcons.erase(r);
-		}
-		p->second.visibleCell->mapIcons.erase(m->first);
-	}
-	core->getGrid()->removeMapIcon(m->second);
-	return core->getData()->mapIcons.erase(m);
+	return destroyStreamedItem<Streaming::MapIconTraits>(m);
 }
 
 std::unordered_map<int, Item::SharedObject>::iterator Utility::destroyObject(std::unordered_map<int, Item::SharedObject>::iterator o)
 {
-	Item::Object::identifier.remove(o->first, core->getData()->objects.size());
-	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-	{
-		Item::Bimap<Item::SharedObject>::Type::right_iterator d = p->second.discoveredObjects.right.find(std::make_tuple(o->first, o->second));
-		if (d != p->second.discoveredObjects.right.end())
-		{
-			p->second.discoveredObjects.right.erase(d);
-		}
-		p->second.existingObjects.remove(o->first);
-		std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->first);
-		if (i != p->second.internalObjects.end())
-		{
-			ompgdk::DestroyPlayerObject(p->first, i->second);
-			p->second.eraseInternalObject(i);
-		}
-		std::unordered_set<int>::iterator r = p->second.removedObjects.find(o->first);
-		if (r != p->second.removedObjects.end())
-		{
-			p->second.removedObjects.erase(r);
-		}
-		p->second.visibleCell->objects.erase(o->first);
-	}
-	core->getGrid()->removeObject(o->second);
-	return core->getData()->objects.erase(o);
+	return destroyStreamedItem<Streaming::ObjectTraits>(o);
 }
 
 std::unordered_map<int, Item::SharedPickup>::iterator Utility::destroyPickup(std::unordered_map<int, Item::SharedPickup>::iterator p)
 {
-	Item::Pickup::identifier.remove(p->first, core->getData()->pickups.size());
-	for (std::unordered_map<int, Player>::iterator q = core->getData()->players.begin(); q != core->getData()->players.end(); ++q)
-	{
-		std::unordered_map<int, int>::iterator i = q->second.internalPickups.find(p->first);
-		if (i != q->second.internalPickups.end())
-		{
-			ompgdk::DestroyPlayerPickup(q->first, i->second);
-			q->second.eraseInternalPickup(i);
-		}
-		q->second.visibleCell->pickups.erase(p->first);
-	}
-	core->getGrid()->removePickup(p->second);
-	return core->getData()->pickups.erase(p);
+	return destroyStreamedItem<Streaming::PickupTraits>(p);
 }
 
 void Utility::recreatePlayerPickups(const Item::SharedPickup &pickup)
@@ -157,7 +122,6 @@ void Utility::recreatePlayerPickups(const Item::SharedPickup &pickup)
 			if (internalId == INVALID_PICKUP_ID)
 			{
 				p->second.eraseInternalPickup(i);
-				p->second.visibleCell->pickups.erase(pickup->pickupId);
 			}
 			else
 			{
@@ -178,7 +142,6 @@ std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator Utility::destroyRa
 			p->second.activeRaceCheckpoint = 0;
 			p->second.visibleRaceCheckpoint = 0;
 		}
-		p->second.visibleCell->raceCheckpoints.erase(r->first);
 	}
 	core->getGrid()->removeRaceCheckpoint(r->second);
 	return core->getData()->raceCheckpoints.erase(r);
@@ -186,30 +149,7 @@ std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator Utility::destroyRa
 
 std::unordered_map<int, Item::SharedTextLabel>::iterator Utility::destroyTextLabel(std::unordered_map<int, Item::SharedTextLabel>::iterator t)
 {
-	Item::TextLabel::identifier.remove(t->first, core->getData()->textLabels.size());
-	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-	{
-		Item::Bimap<Item::SharedTextLabel>::Type::right_iterator d = p->second.discoveredTextLabels.right.find(std::make_tuple(t->first, t->second));
-		if (d != p->second.discoveredTextLabels.right.end())
-		{
-			p->second.discoveredTextLabels.right.erase(d);
-		}
-		p->second.existingTextLabels.remove(t->first);
-		std::unordered_map<int, int>::iterator i = p->second.internalTextLabels.find(t->first);
-		if (i != p->second.internalTextLabels.end())
-		{
-			ompgdk::DeletePlayer3DTextLabel(p->first, i->second);
-			p->second.internalTextLabels.erase(i);
-		}
-		std::unordered_set<int>::iterator r = p->second.removedTextLabels.find(t->first);
-		if (r != p->second.removedTextLabels.end())
-		{
-			p->second.removedTextLabels.erase(r);
-		}
-		p->second.visibleCell->textLabels.erase(t->first);
-	}
-	core->getGrid()->removeTextLabel(t->second);
-	return core->getData()->textLabels.erase(t);
+	return destroyStreamedItem<Streaming::TextLabelTraits>(t);
 }
 
 static const std::string &getTextForLanguage(const std::unordered_map<int, std::string> &languageTexts, const std::string &defaultText, int language)
@@ -492,37 +432,6 @@ void Utility::processPendingDestroyedActors()
 				ompgdk::DestroyActor(*a);
 			}
 			a = core->getData()->destroyedActors.erase(a);
-		}
-	}
-}
-
-void Utility::refillVisibleCells()
-{
-	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-	{
-		for (std::unordered_map<int, int>::const_iterator i = p->second.internalObjects.begin(); i != p->second.internalObjects.end(); ++i)
-		{
-			std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(i->first);
-			if (o != core->getData()->objects.end() && o->second->cell)
-			{
-				p->second.visibleCell->objects.insert(*o);
-			}
-		}
-		for (std::unordered_map<int, int>::const_iterator i = p->second.internalMapIcons.begin(); i != p->second.internalMapIcons.end(); ++i)
-		{
-			std::unordered_map<int, Item::SharedMapIcon>::iterator m = core->getData()->mapIcons.find(i->first);
-			if (m != core->getData()->mapIcons.end() && m->second->cell)
-			{
-				p->second.visibleCell->mapIcons.insert(*m);
-			}
-		}
-		for (std::unordered_map<int, int>::const_iterator i = p->second.internalTextLabels.begin(); i != p->second.internalTextLabels.end(); ++i)
-		{
-			std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(i->first);
-			if (t != core->getData()->textLabels.end() && t->second->cell)
-			{
-				p->second.visibleCell->textLabels.insert(*t);
-			}
 		}
 	}
 }

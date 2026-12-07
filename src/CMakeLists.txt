@@ -23,6 +23,7 @@ list(APPEND PLUGIN_SOURCES
 	profiler.cpp
 	streamer.cpp
 	streaming/attachment-cache.cpp
+	streaming/item-traits.cpp
 	omp-nethack.cpp
 )
 

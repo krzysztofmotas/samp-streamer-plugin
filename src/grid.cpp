@@ -18,6 +18,7 @@
 
 #include "grid.h"
 #include "core.h"
+#include "streaming/item-traits.h"
 
 Grid::Grid()
 {
@@ -27,19 +28,121 @@ Grid::Grid()
 	calculateTranslationMatrix();
 }
 
-void Grid::addActor(const Item::SharedActor &actor)
+template<typename Traits>
+void Grid::addItem(const typename Traits::SharedItem &item)
 {
-	if (actor->comparableStreamDistance > cellDistance || actor->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
+	if (item->comparableStreamDistance > cellDistance || item->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
 	{
-		globalCell->actors.insert(std::make_pair(actor->actorId, actor));
-		actor->cell.reset();
+		Traits::cellItems(*globalCell).add(item);
+		item->cell.reset();
 	}
 	else
 	{
-		CellId cellId = getCellId(Eigen::Vector2f(actor->position[0], actor->position[1]));
-		cells[cellId]->actors.insert(std::make_pair(actor->actorId, actor));
-		actor->cell = cells[cellId];
+		const SharedCell &cell = cells[getCellId(Traits::gridPosition(*item))];
+		Traits::cellItems(*cell).add(item);
+		item->cell = cell;
 	}
+}
+
+template<typename Traits>
+void Grid::removeItem(const typename Traits::SharedItem &item, bool reassign)
+{
+	bool found = false;
+	if (item->cell)
+	{
+		std::unordered_map<CellId, SharedCell, pair_hash>::iterator c = cells.find(item->cell->cellId);
+		if (c != cells.end() && Traits::cellItems(*c->second).remove(item))
+		{
+			eraseCellIfEmpty(c->second);
+			found = true;
+		}
+	}
+	else
+	{
+		found = Traits::cellItems(*globalCell).remove(item);
+	}
+	if (!found)
+	{
+		return;
+	}
+	if (reassign)
+	{
+		addItem<Traits>(item);
+	}
+	else
+	{
+		Traits::onRemovedFromGrid(item);
+	}
+}
+
+void Grid::addActor(const Item::SharedActor &actor)
+{
+	addItem<Streaming::ActorTraits>(actor);
+}
+
+void Grid::removeActor(const Item::SharedActor &actor, bool reassign)
+{
+	removeItem<Streaming::ActorTraits>(actor, reassign);
+}
+
+void Grid::addCheckpoint(const Item::SharedCheckpoint &checkpoint)
+{
+	addItem<Streaming::CheckpointTraits>(checkpoint);
+}
+
+void Grid::removeCheckpoint(const Item::SharedCheckpoint &checkpoint, bool reassign)
+{
+	removeItem<Streaming::CheckpointTraits>(checkpoint, reassign);
+}
+
+void Grid::addMapIcon(const Item::SharedMapIcon &mapIcon)
+{
+	addItem<Streaming::MapIconTraits>(mapIcon);
+}
+
+void Grid::removeMapIcon(const Item::SharedMapIcon &mapIcon, bool reassign)
+{
+	removeItem<Streaming::MapIconTraits>(mapIcon, reassign);
+}
+
+void Grid::addObject(const Item::SharedObject &object)
+{
+	addItem<Streaming::ObjectTraits>(object);
+}
+
+void Grid::removeObject(const Item::SharedObject &object, bool reassign)
+{
+	removeItem<Streaming::ObjectTraits>(object, reassign);
+}
+
+void Grid::addPickup(const Item::SharedPickup &pickup)
+{
+	addItem<Streaming::PickupTraits>(pickup);
+}
+
+void Grid::removePickup(const Item::SharedPickup &pickup, bool reassign)
+{
+	removeItem<Streaming::PickupTraits>(pickup, reassign);
+}
+
+void Grid::addRaceCheckpoint(const Item::SharedRaceCheckpoint &raceCheckpoint)
+{
+	addItem<Streaming::RaceCheckpointTraits>(raceCheckpoint);
+}
+
+void Grid::removeRaceCheckpoint(const Item::SharedRaceCheckpoint &raceCheckpoint, bool reassign)
+{
+	removeItem<Streaming::RaceCheckpointTraits>(raceCheckpoint, reassign);
+}
+
+void Grid::addTextLabel(const Item::SharedTextLabel &textLabel)
+{
+	addItem<Streaming::TextLabelTraits>(textLabel);
+}
+
+void Grid::removeTextLabel(const Item::SharedTextLabel &textLabel, bool reassign)
+{
+	removeItem<Streaming::TextLabelTraits>(textLabel, reassign);
 }
 
 void Grid::addArea(const Item::SharedArea &area)
@@ -97,194 +200,6 @@ void Grid::addArea(const Item::SharedArea &area)
 	}
 }
 
-void Grid::addCheckpoint(const Item::SharedCheckpoint &checkpoint)
-{
-	if (checkpoint->comparableStreamDistance > cellDistance || checkpoint->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
-	{
-		globalCell->checkpoints.insert(std::make_pair(checkpoint->checkpointId, checkpoint));
-		checkpoint->cell.reset();
-	}
-	else
-	{
-		CellId cellId = getCellId(Eigen::Vector2f(checkpoint->position[0], checkpoint->position[1]));
-		cells[cellId]->checkpoints.insert(std::make_pair(checkpoint->checkpointId, checkpoint));
-		checkpoint->cell = cells[cellId];
-	}
-}
-
-void Grid::addMapIcon(const Item::SharedMapIcon &mapIcon)
-{
-	if (mapIcon->comparableStreamDistance > cellDistance || mapIcon->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
-	{
-		globalCell->mapIcons.insert(std::make_pair(mapIcon->mapIconId, mapIcon));
-		globalCell->mapIconList.add(mapIcon);
-		mapIcon->cell.reset();
-	}
-	else
-	{
-		CellId cellId = getCellId(Eigen::Vector2f(mapIcon->position[0], mapIcon->position[1]));
-		cells[cellId]->mapIcons.insert(std::make_pair(mapIcon->mapIconId, mapIcon));
-		cells[cellId]->mapIconList.add(mapIcon);
-		mapIcon->cell = cells[cellId];
-	}
-}
-
-void Grid::addObject(const Item::SharedObject &object)
-{
-	if (object->comparableStreamDistance > cellDistance || object->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
-	{
-		globalCell->objects.insert(std::make_pair(object->objectId, object));
-		globalCell->objectList.add(object);
-		object->cell.reset();
-	}
-	else
-	{
-		Eigen::Vector2f position = Eigen::Vector2f::Zero();
-		if (object->attach)
-		{
-			position = Eigen::Vector2f(object->attach->position[0], object->attach->position[1]);
-		}
-		else
-		{
-			position = Eigen::Vector2f(object->position[0], object->position[1]);
-		}
-		CellId cellId = getCellId(Eigen::Vector2f(position[0], position[1]));
-		cells[cellId]->objects.insert(std::make_pair(object->objectId, object));
-		cells[cellId]->objectList.add(object);
-		object->cell = cells[cellId];
-	}
-}
-
-void Grid::addPickup(const Item::SharedPickup &pickup)
-{
-	if (pickup->comparableStreamDistance > cellDistance || pickup->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
-	{
-		globalCell->pickups.insert(std::make_pair(pickup->pickupId, pickup));
-		pickup->cell.reset();
-	}
-	else
-	{
-		CellId cellId = getCellId(Eigen::Vector2f(pickup->position[0], pickup->position[1]));
-		cells[cellId]->pickups.insert(std::make_pair(pickup->pickupId, pickup));
-		pickup->cell = cells[cellId];
-	}
-}
-
-void Grid::addRaceCheckpoint(const Item::SharedRaceCheckpoint &raceCheckpoint)
-{
-	if (raceCheckpoint->comparableStreamDistance > cellDistance || raceCheckpoint->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
-	{
-		globalCell->raceCheckpoints.insert(std::make_pair(raceCheckpoint->raceCheckpointId, raceCheckpoint));
-		raceCheckpoint->cell.reset();
-	}
-	else
-	{
-		CellId cellId = getCellId(Eigen::Vector2f(raceCheckpoint->position[0], raceCheckpoint->position[1]));
-		cells[cellId]->raceCheckpoints.insert(std::make_pair(raceCheckpoint->raceCheckpointId, raceCheckpoint));
-		raceCheckpoint->cell = cells[cellId];
-	}
-}
-
-void Grid::addTextLabel(const Item::SharedTextLabel &textLabel)
-{
-	if (textLabel->comparableStreamDistance > cellDistance || textLabel->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
-	{
-		globalCell->textLabels.insert(std::make_pair(textLabel->textLabelId, textLabel));
-		globalCell->textLabelList.add(textLabel);
-		textLabel->cell.reset();
-	}
-	else
-	{
-		Eigen::Vector2f position = Eigen::Vector2f::Zero();
-		if (textLabel->attach)
-		{
-			position = Eigen::Vector2f(textLabel->attach->position[0], textLabel->attach->position[1]);
-		}
-		else
-		{
-			position = Eigen::Vector2f(textLabel->position[0], textLabel->position[1]);;
-		}
-		CellId cellId = getCellId(position);
-		cells[cellId]->textLabels.insert(std::make_pair(textLabel->textLabelId, textLabel));
-		cells[cellId]->textLabelList.add(textLabel);
-		textLabel->cell = cells[cellId];
-	}
-}
-
-void Grid::rebuildGrid()
-{
-	cells.clear();
-	globalCell = std::make_shared<Cell>();
-	calculateTranslationMatrix();
-	for (std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.begin(); a != core->getData()->actors.end(); ++a)
-	{
-		addActor(a->second);
-	}
-	for (std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.begin(); a != core->getData()->areas.end(); ++a)
-	{
-		addArea(a->second);
-	}
-	for (std::unordered_map<int, Item::SharedCheckpoint>::iterator c = core->getData()->checkpoints.begin(); c != core->getData()->checkpoints.end(); ++c)
-	{
-		addCheckpoint(c->second);
-	}
-	for (std::unordered_map<int, Item::SharedMapIcon>::iterator m = core->getData()->mapIcons.begin(); m != core->getData()->mapIcons.end(); ++m)
-	{
-		addMapIcon(m->second);
-	}
-	for (std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.begin(); o != core->getData()->objects.end(); ++o)
-	{
-		addObject(o->second);
-	}
-	for (std::unordered_map<int, Item::SharedPickup>::iterator p = core->getData()->pickups.begin(); p != core->getData()->pickups.end(); ++p)
-	{
-		addPickup(p->second);
-	}
-	for (std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r = core->getData()->raceCheckpoints.begin(); r != core->getData()->raceCheckpoints.end(); ++r)
-	{
-		addRaceCheckpoint(r->second);
-	}
-	for (std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.begin(); t != core->getData()->textLabels.end(); ++t)
-	{
-		addTextLabel(t->second);
-	}
-}
-
-void Grid::removeActor(const Item::SharedActor &actor, bool reassign)
-{
-	bool found = false;
-	if (actor->cell)
-	{
-		std::unordered_map<CellId, SharedCell, pair_hash>::iterator c = cells.find(actor->cell->cellId);
-		if (c != cells.end())
-		{
-			std::unordered_map<int, Item::SharedActor>::iterator a = c->second->actors.find(actor->actorId);
-			if (a != c->second->actors.end())
-			{
-				c->second->actors.erase(a);
-				eraseCellIfEmpty(c->second);
-				found = true;
-			}
-		}
-	}
-	else
-	{
-		std::unordered_map<int, Item::SharedActor>::iterator a = globalCell->actors.find(actor->actorId);
-		if (a != globalCell->actors.end())
-		{
-			globalCell->actors.erase(a);
-			found = true;
-		}
-	}
-	if (found)
-	{
-		if (reassign)
-		{
-			addActor(actor);
-		}
-	}
-}
-
 void Grid::removeArea(const Item::SharedArea &area, bool reassign)
 {
 	bool found = false;
@@ -327,237 +242,42 @@ void Grid::removeArea(const Item::SharedArea &area, bool reassign)
 	}
 }
 
-void Grid::removeCheckpoint(const Item::SharedCheckpoint &checkpoint, bool reassign)
+void Grid::rebuildGrid()
 {
-	bool found = false;
-	if (checkpoint->cell)
+	cells.clear();
+	globalCell = std::make_shared<Cell>();
+	calculateTranslationMatrix();
+	for (std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.begin(); a != core->getData()->actors.end(); ++a)
 	{
-		std::unordered_map<CellId, SharedCell, pair_hash>::iterator c = cells.find(checkpoint->cell->cellId);
-		if (c != cells.end())
-		{
-			std::unordered_map<int, Item::SharedCheckpoint>::iterator d = c->second->checkpoints.find(checkpoint->checkpointId);
-			if (d != c->second->checkpoints.end())
-			{
-				c->second->checkpoints.erase(d);
-				eraseCellIfEmpty(c->second);
-				found = true;
-			}
-		}
+		addActor(a->second);
 	}
-	else
+	for (std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.begin(); a != core->getData()->areas.end(); ++a)
 	{
-		std::unordered_map<int, Item::SharedCheckpoint>::iterator c = globalCell->checkpoints.find(checkpoint->checkpointId);
-		if (c != globalCell->checkpoints.end())
-		{
-			globalCell->checkpoints.erase(c);
-			found = true;
-		}
+		addArea(a->second);
 	}
-	if (found)
+	for (std::unordered_map<int, Item::SharedCheckpoint>::iterator c = core->getData()->checkpoints.begin(); c != core->getData()->checkpoints.end(); ++c)
 	{
-		if (reassign)
-		{
-			addCheckpoint(checkpoint);
-		}
+		addCheckpoint(c->second);
 	}
-}
-
-void Grid::removeMapIcon(const Item::SharedMapIcon &mapIcon, bool reassign)
-{
-	bool found = false;
-	if (mapIcon->cell)
+	for (std::unordered_map<int, Item::SharedMapIcon>::iterator m = core->getData()->mapIcons.begin(); m != core->getData()->mapIcons.end(); ++m)
 	{
-		std::unordered_map<CellId, SharedCell, pair_hash>::iterator c = cells.find(mapIcon->cell->cellId);
-		if (c != cells.end())
-		{
-			std::unordered_map<int, Item::SharedMapIcon>::iterator m = c->second->mapIcons.find(mapIcon->mapIconId);
-			if (m != c->second->mapIcons.end())
-			{
-				c->second->mapIcons.erase(m);
-				c->second->mapIconList.remove(mapIcon);
-				eraseCellIfEmpty(c->second);
-				found = true;
-			}
-		}
+		addMapIcon(m->second);
 	}
-	else
+	for (std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.begin(); o != core->getData()->objects.end(); ++o)
 	{
-		std::unordered_map<int, Item::SharedMapIcon>::iterator m = globalCell->mapIcons.find(mapIcon->mapIconId);
-		if (m != globalCell->mapIcons.end())
-		{
-			globalCell->mapIcons.erase(m);
-			globalCell->mapIconList.remove(mapIcon);
-			found = true;
-		}
+		addObject(o->second);
 	}
-	if (found)
+	for (std::unordered_map<int, Item::SharedPickup>::iterator p = core->getData()->pickups.begin(); p != core->getData()->pickups.end(); ++p)
 	{
-		if (reassign)
-		{
-			addMapIcon(mapIcon);
-		}
+		addPickup(p->second);
 	}
-}
-
-void Grid::removeObject(const Item::SharedObject &object, bool reassign)
-{
-	bool found = false;
-	if (object->cell)
+	for (std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r = core->getData()->raceCheckpoints.begin(); r != core->getData()->raceCheckpoints.end(); ++r)
 	{
-		std::unordered_map<CellId, SharedCell, pair_hash>::iterator c = cells.find(object->cell->cellId);
-		if (c != cells.end())
-		{
-			std::unordered_map<int, Item::SharedObject>::iterator o = c->second->objects.find(object->objectId);
-			if (o != c->second->objects.end())
-			{
-				c->second->objects.erase(o);
-				c->second->objectList.remove(object);
-				eraseCellIfEmpty(c->second);
-				found = true;
-			}
-		}
+		addRaceCheckpoint(r->second);
 	}
-	else
+	for (std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.begin(); t != core->getData()->textLabels.end(); ++t)
 	{
-		std::unordered_map<int, Item::SharedObject>::iterator o = globalCell->objects.find(object->objectId);
-		if (o != globalCell->objects.end())
-		{
-			globalCell->objects.erase(o);
-			globalCell->objectList.remove(object);
-			found = true;
-		}
-	}
-	if (found)
-	{
-		if (reassign)
-		{
-			addObject(object);
-		}
-		else
-		{
-			if (object->attach)
-			{
-				core->getStreamer()->attachedObjects.erase(object);
-			}
-			if (object->move)
-			{
-				core->getStreamer()->movingObjects.erase(object);
-			}
-		}
-	}
-}
-
-void Grid::removePickup(const Item::SharedPickup &pickup, bool reassign)
-{
-	bool found = false;
-	if (pickup->cell)
-	{
-		std::unordered_map<CellId, SharedCell, pair_hash>::iterator c = cells.find(pickup->cell->cellId);
-		if (c != cells.end())
-		{
-			std::unordered_map<int, Item::SharedPickup>::iterator p = c->second->pickups.find(pickup->pickupId);
-			if (p != c->second->pickups.end())
-			{
-				c->second->pickups.erase(p);
-				eraseCellIfEmpty(c->second);
-				found = true;
-			}
-		}
-	}
-	else
-	{
-		std::unordered_map<int, Item::SharedPickup>::iterator p = globalCell->pickups.find(pickup->pickupId);
-		if (p != globalCell->pickups.end())
-		{
-			globalCell->pickups.erase(p);
-			found = true;
-		}
-	}
-	if (found)
-	{
-		if (reassign)
-		{
-			addPickup(pickup);
-		}
-	}
-}
-
-void Grid::removeRaceCheckpoint(const Item::SharedRaceCheckpoint &raceCheckpoint, bool reassign)
-{
-	bool found = false;
-	if (raceCheckpoint->cell)
-	{
-		std::unordered_map<CellId, SharedCell, pair_hash>::iterator c = cells.find(raceCheckpoint->cell->cellId);
-		if (c != cells.end())
-		{
-			std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r = c->second->raceCheckpoints.find(raceCheckpoint->raceCheckpointId);
-			if (r != c->second->raceCheckpoints.end())
-			{
-				c->second->raceCheckpoints.erase(r);
-				eraseCellIfEmpty(c->second);
-				found = true;
-			}
-		}
-	}
-	else
-	{
-		std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r = globalCell->raceCheckpoints.find(raceCheckpoint->raceCheckpointId);
-		if (r != globalCell->raceCheckpoints.end())
-		{
-			globalCell->raceCheckpoints.erase(r);
-			found = true;
-		}
-	}
-	if (found)
-	{
-		if (reassign)
-		{
-			addRaceCheckpoint(raceCheckpoint);
-		}
-	}
-}
-
-void Grid::removeTextLabel(const Item::SharedTextLabel &textLabel, bool reassign)
-{
-	bool found = false;
-	if (textLabel->cell)
-	{
-		std::unordered_map<CellId, SharedCell, pair_hash>::iterator c = cells.find(textLabel->cell->cellId);
-		if (c != cells.end())
-		{
-			std::unordered_map<int, Item::SharedTextLabel>::iterator t = c->second->textLabels.find(textLabel->textLabelId);
-			if (t != c->second->textLabels.end())
-			{
-				c->second->textLabels.erase(t);
-				c->second->textLabelList.remove(textLabel);
-				eraseCellIfEmpty(c->second);
-				found = true;
-			}
-		}
-	}
-	else
-	{
-		std::unordered_map<int, Item::SharedTextLabel>::iterator t = globalCell->textLabels.find(textLabel->textLabelId);
-		if (t != globalCell->textLabels.end())
-		{
-			globalCell->textLabels.erase(t);
-			globalCell->textLabelList.remove(textLabel);
-			found = true;
-		}
-	}
-	if (found)
-	{
-		if (reassign)
-		{
-			addTextLabel(textLabel);
-		}
-		else
-		{
-			if (textLabel->attach)
-			{
-				core->getStreamer()->attachedTextLabels.erase(textLabel);
-			}
-		}
+		addTextLabel(t->second);
 	}
 }
 
@@ -581,150 +301,11 @@ CellId Grid::getCellId(const Eigen::Vector2f &position, bool insert)
 	return cellId;
 }
 
-
 void Grid::processDiscoveredCellsForPlayer(Player &player, std::vector<SharedCell> &playerCells, const Streaming::CellIdSet &discoveredCells)
 {
-	playerCells.push_back(std::make_shared<Cell>());
-	if (player.enabledItems[STREAMER_TYPE_OBJECT])
-	{
-		std::unordered_map<int, Item::SharedObject>::iterator o = player.visibleCell->objects.begin();
-		while (o != player.visibleCell->objects.end())
-		{
-			if (o->second->cell)
-			{
-				if (discoveredCells.contains(o->second->cell->cellId))
-				{
-					o = player.visibleCell->objects.erase(o);
-				}
-				else
-				{
-					++o;
-				}
-			}
-			else
-			{
-				o = player.visibleCell->objects.erase(o);
-			}
-		}
-		playerCells.back()->objects.swap(player.visibleCell->objects);
-	}
-	if (player.enabledItems[STREAMER_TYPE_PICKUP])
-	{
-		std::unordered_map<int, Item::SharedPickup>::iterator p = player.visibleCell->pickups.begin();
-		while (p != player.visibleCell->pickups.end())
-		{
-			if (p->second->cell)
-			{
-				if (discoveredCells.contains(p->second->cell->cellId))
-				{
-					p = player.visibleCell->pickups.erase(p);
-				}
-				else
-				{
-					++p;
-				}
-			}
-			else
-			{
-				p = player.visibleCell->pickups.erase(p);
-			}
-		}
-		playerCells.back()->pickups.swap(player.visibleCell->pickups);
-	}
-	if (player.enabledItems[STREAMER_TYPE_CP])
-	{
-		std::unordered_map<int, Item::SharedCheckpoint>::iterator c = player.visibleCell->checkpoints.begin();
-		while (c != player.visibleCell->checkpoints.end())
-		{
-			if (c->second->cell)
-			{
-				if (discoveredCells.contains(c->second->cell->cellId))
-				{
-					c = player.visibleCell->checkpoints.erase(c);
-				}
-				else
-				{
-					++c;
-				}
-			}
-			else
-			{
-				c = player.visibleCell->checkpoints.erase(c);
-			}
-		}
-		playerCells.back()->checkpoints.swap(player.visibleCell->checkpoints);
-	}
-	if (player.enabledItems[STREAMER_TYPE_RACE_CP])
-	{
-		std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r = player.visibleCell->raceCheckpoints.begin();
-		while (r != player.visibleCell->raceCheckpoints.end())
-		{
-			if (r->second->cell)
-			{
-				if (discoveredCells.contains(r->second->cell->cellId))
-				{
-					r = player.visibleCell->raceCheckpoints.erase(r);
-				}
-				else
-				{
-					++r;
-				}
-			}
-			else
-			{
-				r = player.visibleCell->raceCheckpoints.erase(r);
-			}
-		}
-		playerCells.back()->raceCheckpoints.swap(player.visibleCell->raceCheckpoints);
-	}
-	if (player.enabledItems[STREAMER_TYPE_MAP_ICON])
-	{
-		std::unordered_map<int, Item::SharedMapIcon>::iterator m = player.visibleCell->mapIcons.begin();
-		while (m != player.visibleCell->mapIcons.end())
-		{
-			if (m->second->cell)
-			{
-				if (discoveredCells.contains(m->second->cell->cellId))
-				{
-					m = player.visibleCell->mapIcons.erase(m);
-				}
-				else
-				{
-					++m;
-				}
-			}
-			else
-			{
-				m = player.visibleCell->mapIcons.erase(m);
-			}
-		}
-		playerCells.back()->mapIcons.swap(player.visibleCell->mapIcons);
-	}
-	if (player.enabledItems[STREAMER_TYPE_3D_TEXT_LABEL])
-	{
-		std::unordered_map<int, Item::SharedTextLabel>::iterator t = player.visibleCell->textLabels.begin();
-		while (t != player.visibleCell->textLabels.end())
-		{
-			if (t->second->cell)
-			{
-				if (discoveredCells.contains(t->second->cell->cellId))
-				{
-					t = player.visibleCell->textLabels.erase(t);
-				}
-				else
-				{
-					++t;
-				}
-			}
-			else
-			{
-				t = player.visibleCell->textLabels.erase(t);
-			}
-		}
-		playerCells.back()->textLabels.swap(player.visibleCell->textLabels);
-	}
 	if (player.enabledItems[STREAMER_TYPE_AREA])
 	{
+		playerCells.push_back(std::make_shared<Cell>());
 		std::unordered_map<int, Item::SharedArea>::iterator a = player.visibleCell->areas.begin();
 		while (a != player.visibleCell->areas.end())
 		{
@@ -806,3 +387,8 @@ void Grid::findMinimalCellsForPoint(const Eigen::Vector2f &point, std::vector<Sh
 	}
 	pointCells.push_back(globalCell);
 }
+
+template void Grid::removeItem<Streaming::MapIconTraits>(const Item::SharedMapIcon &item, bool reassign);
+template void Grid::removeItem<Streaming::ObjectTraits>(const Item::SharedObject &item, bool reassign);
+template void Grid::removeItem<Streaming::PickupTraits>(const Item::SharedPickup &item, bool reassign);
+template void Grid::removeItem<Streaming::TextLabelTraits>(const Item::SharedTextLabel &item, bool reassign);

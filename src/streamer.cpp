@@ -19,6 +19,7 @@
 #include "streamer.h"
 #include "core.h"
 #include "profiler.h"
+#include "streaming/item-traits.h"
 
 Streamer::Streamer()
 {
@@ -278,14 +279,7 @@ void Streamer::performPlayerUpdate(Player &player, bool automatic)
 					{
 						if (!core->getData()->objects.empty() && player.enabledItems[STREAMER_TYPE_OBJECT])
 						{
-							if (core->getChunkStreamer()->getChunkStreamingEnabled())
-							{
-								core->getChunkStreamer()->discoverObjects(player, cells);
-							}
-							else
-							{
-								processObjects(player, cells);
-							}
+							core->getChunkStreamer()->updateItems<Streaming::ObjectTraits>(player, cells, !core->getChunkStreamer()->getChunkStreamingEnabled());
 						}
 						break;
 					}
@@ -293,7 +287,7 @@ void Streamer::performPlayerUpdate(Player &player, bool automatic)
 					{
 						if (!core->getData()->checkpoints.empty() && player.enabledItems[STREAMER_TYPE_CP])
 						{
-							processCheckpoints(player, cells);
+							processSingleVisibleItem<Streaming::CheckpointTraits>(player, cells);
 						}
 						break;
 					}
@@ -301,7 +295,7 @@ void Streamer::performPlayerUpdate(Player &player, bool automatic)
 					{
 						if (!core->getData()->raceCheckpoints.empty() && player.enabledItems[STREAMER_TYPE_RACE_CP])
 						{
-							processRaceCheckpoints(player, cells);
+							processSingleVisibleItem<Streaming::RaceCheckpointTraits>(player, cells);
 						}
 						break;
 					}
@@ -309,7 +303,7 @@ void Streamer::performPlayerUpdate(Player &player, bool automatic)
 					{
 						if (!core->getData()->pickups.empty() && player.enabledItems[STREAMER_TYPE_PICKUP])
 						{
-							processPickups(player, cells);
+							core->getChunkStreamer()->updateItems<Streaming::PickupTraits>(player, cells, true);
 						}
 						break;
 					}
@@ -317,14 +311,7 @@ void Streamer::performPlayerUpdate(Player &player, bool automatic)
 					{
 						if (!core->getData()->mapIcons.empty() && player.enabledItems[STREAMER_TYPE_MAP_ICON])
 						{
-							if (core->getChunkStreamer()->getChunkStreamingEnabled())
-							{
-								core->getChunkStreamer()->discoverMapIcons(player, cells);
-							}
-							else
-							{
-								processMapIcons(player, cells);
-							}
+							core->getChunkStreamer()->updateItems<Streaming::MapIconTraits>(player, cells, !core->getChunkStreamer()->getChunkStreamingEnabled());
 						}
 						break;
 					}
@@ -332,14 +319,7 @@ void Streamer::performPlayerUpdate(Player &player, bool automatic)
 					{
 						if (!core->getData()->textLabels.empty() && player.enabledItems[STREAMER_TYPE_3D_TEXT_LABEL])
 						{
-							if (core->getChunkStreamer()->getChunkStreamingEnabled())
-							{
-								core->getChunkStreamer()->discoverTextLabels(player, cells);
-							}
-							else
-							{
-								processTextLabels(player, cells);
-							}
+							core->getChunkStreamer()->updateItems<Streaming::TextLabelTraits>(player, cells, !core->getChunkStreamer()->getChunkStreamingEnabled());
 						}
 						break;
 					}
@@ -364,7 +344,7 @@ void Streamer::performPlayerUpdate(Player &player, bool automatic)
 		}
 		if (!update && idle && !core->getData()->pickups.empty() && player.enabledItems[STREAMER_TYPE_PICKUP])
 		{
-			processPickups(player, cells);
+			core->getChunkStreamer()->updateItems<Streaming::PickupTraits>(player, cells, true);
 		}
 		if (!delta.isZero())
 		{
@@ -373,53 +353,98 @@ void Streamer::performPlayerUpdate(Player &player, bool automatic)
 	}
 }
 
+static bool doesStreamedItemExist(int type, int id)
+{
+	switch (type)
+	{
+		case STREAMER_TYPE_OBJECT:
+		{
+			return core->getData()->objects.find(id) != core->getData()->objects.end();
+		}
+		case STREAMER_TYPE_PICKUP:
+		{
+			return core->getData()->pickups.find(id) != core->getData()->pickups.end();
+		}
+		case STREAMER_TYPE_CP:
+		{
+			return core->getData()->checkpoints.find(id) != core->getData()->checkpoints.end();
+		}
+		case STREAMER_TYPE_RACE_CP:
+		{
+			return core->getData()->raceCheckpoints.find(id) != core->getData()->raceCheckpoints.end();
+		}
+		case STREAMER_TYPE_MAP_ICON:
+		{
+			return core->getData()->mapIcons.find(id) != core->getData()->mapIcons.end();
+		}
+		case STREAMER_TYPE_3D_TEXT_LABEL:
+		{
+			return core->getData()->textLabels.find(id) != core->getData()->textLabels.end();
+		}
+	}
+	return true;
+}
+
+static void executeAreaCallbacks(std::multimap<int, std::tuple<int, int> > &pendingCallbacks, const char *publicName)
+{
+	if (pendingCallbacks.empty())
+	{
+		return;
+	}
+	std::multimap<int, std::tuple<int, int> > callbacks;
+	std::swap(pendingCallbacks, callbacks);
+	for (std::multimap<int, std::tuple<int, int> >::reverse_iterator c = callbacks.rbegin(); c != callbacks.rend(); ++c)
+	{
+		if (core->getData()->areas.find(std::get<0>(c->second)) == core->getData()->areas.end())
+		{
+			continue;
+		}
+		for (std::set<AMX*>::iterator i = core->getData()->interfaces.begin(); i != core->getData()->interfaces.end(); ++i)
+		{
+			int amxIndex = 0;
+			if (!amx_FindPublic(*i, publicName, &amxIndex))
+			{
+				amx_Push(*i, static_cast<cell>(std::get<0>(c->second)));
+				amx_Push(*i, static_cast<cell>(std::get<1>(c->second)));
+				amx_Exec(*i, NULL, amxIndex);
+			}
+		}
+	}
+}
+
+static void executeStreamCallbacks(std::vector<std::tuple<int, int, int> > &pendingCallbacks, const char *publicName)
+{
+	if (pendingCallbacks.empty())
+	{
+		return;
+	}
+	std::vector<std::tuple<int, int, int> > callbacks;
+	std::swap(pendingCallbacks, callbacks);
+	for (std::vector<std::tuple<int, int, int> >::const_iterator c = callbacks.begin(); c != callbacks.end(); ++c)
+	{
+		if (!doesStreamedItemExist(std::get<0>(*c), std::get<1>(*c)))
+		{
+			continue;
+		}
+		for (std::set<AMX*>::iterator i = core->getData()->interfaces.begin(); i != core->getData()->interfaces.end(); ++i)
+		{
+			int amxIndex = 0;
+			if (!amx_FindPublic(*i, publicName, &amxIndex))
+			{
+				amx_Push(*i, static_cast<cell>(std::get<2>(*c)));
+				amx_Push(*i, static_cast<cell>(std::get<1>(*c)));
+				amx_Push(*i, static_cast<cell>(std::get<0>(*c)));
+				amx_Exec(*i, NULL, amxIndex);
+			}
+		}
+	}
+}
+
 void Streamer::executeCallbacks()
 {
 	Profiler::Scope profilerScope(Profiler::SECTION_CALLBACKS);
-	if (!areaLeaveCallbacks.empty())
-	{
-		std::multimap<int, std::tuple<int, int> > callbacks;
-		std::swap(areaLeaveCallbacks, callbacks);
-		for (std::multimap<int, std::tuple<int, int> >::reverse_iterator c = callbacks.rbegin(); c != callbacks.rend(); ++c)
-		{
-			std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(std::get<0>(c->second));
-			if (a != core->getData()->areas.end())
-			{
-				for (std::set<AMX*>::iterator i = core->getData()->interfaces.begin(); i != core->getData()->interfaces.end(); ++i)
-				{
-					int amxIndex = 0;
-					if (!amx_FindPublic(*i, "OnPlayerLeaveDynamicArea", &amxIndex))
-					{
-						amx_Push(*i, static_cast<cell>(std::get<0>(c->second)));
-						amx_Push(*i, static_cast<cell>(std::get<1>(c->second)));
-						amx_Exec(*i, NULL, amxIndex);
-					}
-				}
-			}
-		}
-	}
-	if (!areaEnterCallbacks.empty())
-	{
-		std::multimap<int, std::tuple<int, int> > callbacks;
-		std::swap(areaEnterCallbacks, callbacks);
-		for (std::multimap<int, std::tuple<int, int> >::reverse_iterator c = callbacks.rbegin(); c != callbacks.rend(); ++c)
-		{
-			std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(std::get<0>(c->second));
-			if (a != core->getData()->areas.end())
-			{
-				for (std::set<AMX*>::iterator i = core->getData()->interfaces.begin(); i != core->getData()->interfaces.end(); ++i)
-				{
-					int amxIndex = 0;
-					if (!amx_FindPublic(*i, "OnPlayerEnterDynamicArea", &amxIndex))
-					{
-						amx_Push(*i, static_cast<cell>(std::get<0>(c->second)));
-						amx_Push(*i, static_cast<cell>(std::get<1>(c->second)));
-						amx_Exec(*i, NULL, amxIndex);
-					}
-				}
-			}
-		}
-	}
+	executeAreaCallbacks(areaLeaveCallbacks, "OnPlayerLeaveDynamicArea");
+	executeAreaCallbacks(areaEnterCallbacks, "OnPlayerEnterDynamicArea");
 	if (!objectMoveCallbacks.empty())
 	{
 		std::vector<int> callbacks;
@@ -441,146 +466,81 @@ void Streamer::executeCallbacks()
 			}
 		}
 	}
-	if (!streamInCallbacks.empty())
+	executeStreamCallbacks(streamInCallbacks, "Streamer_OnItemStreamIn");
+	executeStreamCallbacks(streamOutCallbacks, "Streamer_OnItemStreamOut");
+}
+
+template<typename Traits>
+void Streamer::processSingleVisibleItem(Player &player, const std::vector<SharedCell> &cells)
+{
+	Profiler::Scope profilerScope(Traits::processSection);
+	int &visibleItem = Traits::visibleItem(player);
+	const float radiusMultiplier = player.radiusMultipliers[Traits::type];
+	const typename Traits::SharedItem *bestItem = nullptr;
+	float bestDistance = 0.0f;
+	bool visibleItemSeen = false;
+	auto considerItem = [&](const typename Traits::SharedItem &item)
 	{
-		std::vector<std::tuple<int, int, int> > callbacks;
-		std::swap(streamInCallbacks, callbacks);
-		for (std::vector<std::tuple<int, int, int> >::const_iterator c = callbacks.begin(); c != callbacks.end(); ++c)
+		const int itemId = Traits::id(*item);
+		float distance = 0.0f;
+		if (itemId == visibleItem)
 		{
-			switch (std::get<0>(*c))
+			visibleItemSeen = true;
+		}
+		if (!isItemInStreamRange<Traits>(player, *item, radiusMultiplier, distance))
+		{
+			if (itemId == visibleItem)
 			{
-				case STREAMER_TYPE_OBJECT:
+				Traits::hide(player);
+				if (item->streamCallbacks)
 				{
-					if (core->getData()->objects.find(std::get<1>(*c)) == core->getData()->objects.end())
-					{
-						continue;
-					}
-					break;
+					streamOutCallbacks.push_back(std::make_tuple(Traits::type, itemId, player.playerId));
 				}
-				case STREAMER_TYPE_PICKUP:
-				{
-					if (core->getData()->pickups.find(std::get<1>(*c)) == core->getData()->pickups.end())
-					{
-						continue;
-					}
-					break;
-				}
-				case STREAMER_TYPE_CP:
-				{
-					if (core->getData()->checkpoints.find(std::get<1>(*c)) == core->getData()->checkpoints.end())
-					{
-						continue;
-					}
-					break;
-				}
-				case STREAMER_TYPE_RACE_CP:
-				{
-					if (core->getData()->raceCheckpoints.find(std::get<1>(*c)) == core->getData()->raceCheckpoints.end())
-					{
-						continue;
-					}
-					break;
-				}
-				case STREAMER_TYPE_MAP_ICON:
-				{
-					if (core->getData()->mapIcons.find(std::get<1>(*c)) == core->getData()->mapIcons.end())
-					{
-						continue;
-					}
-					break;
-				}
-				case STREAMER_TYPE_3D_TEXT_LABEL:
-				{
-					if (core->getData()->textLabels.find(std::get<1>(*c)) == core->getData()->textLabels.end())
-					{
-						continue;
-					}
-					break;
-				}
+				visibleItem = 0;
 			}
-			for (std::set<AMX*>::iterator i = core->getData()->interfaces.begin(); i != core->getData()->interfaces.end(); ++i)
-			{
-				int amxIndex = 0;
-				if (!amx_FindPublic(*i, "Streamer_OnItemStreamIn", &amxIndex))
-				{
-					amx_Push(*i, static_cast<cell>(std::get<2>(*c)));
-					amx_Push(*i, static_cast<cell>(std::get<1>(*c)));
-					amx_Push(*i, static_cast<cell>(std::get<0>(*c)));
-					amx_Exec(*i, NULL, amxIndex);
-				}
-			}
+			return;
+		}
+		if (!bestItem || item->priority > (*bestItem)->priority || (item->priority == (*bestItem)->priority && distance < bestDistance))
+		{
+			bestItem = &item;
+			bestDistance = distance;
+		}
+	};
+	for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
+	{
+		const std::vector<typename Traits::SharedItem> &cellItems = Traits::cellItems(**c).get();
+		for (typename std::vector<typename Traits::SharedItem>::const_iterator i = cellItems.begin(); i != cellItems.end(); ++i)
+		{
+			considerItem(*i);
 		}
 	}
-	if (!streamOutCallbacks.empty())
+	if (visibleItem && !visibleItemSeen)
 	{
-		std::vector<std::tuple<int, int, int> > callbacks;
-		std::swap(streamOutCallbacks, callbacks);
-		for (std::vector<std::tuple<int, int, int> >::const_iterator c = callbacks.begin(); c != callbacks.end(); ++c)
+		typename std::unordered_map<int, typename Traits::SharedItem>::const_iterator i = Traits::items().find(visibleItem);
+		if (i != Traits::items().end())
 		{
-			switch (std::get<0>(*c))
-			{
-				case STREAMER_TYPE_OBJECT:
-				{
-					if (core->getData()->objects.find(std::get<1>(*c)) == core->getData()->objects.end())
-					{
-						continue;
-					}
-					break;
-				}
-				case STREAMER_TYPE_PICKUP:
-				{
-					if (core->getData()->pickups.find(std::get<1>(*c)) == core->getData()->pickups.end())
-					{
-						continue;
-					}
-					break;
-				}
-				case STREAMER_TYPE_CP:
-				{
-					if (core->getData()->checkpoints.find(std::get<1>(*c)) == core->getData()->checkpoints.end())
-					{
-						continue;
-					}
-					break;
-				}
-				case STREAMER_TYPE_RACE_CP:
-				{
-					if (core->getData()->raceCheckpoints.find(std::get<1>(*c)) == core->getData()->raceCheckpoints.end())
-					{
-						continue;
-					}
-					break;
-				}
-				case STREAMER_TYPE_MAP_ICON:
-				{
-					if (core->getData()->mapIcons.find(std::get<1>(*c)) == core->getData()->mapIcons.end())
-					{
-						continue;
-					}
-					break;
-				}
-				case STREAMER_TYPE_3D_TEXT_LABEL:
-				{
-					if (core->getData()->textLabels.find(std::get<1>(*c)) == core->getData()->textLabels.end())
-					{
-						continue;
-					}
-					break;
-				}
-			}
-			for (std::set<AMX*>::iterator i = core->getData()->interfaces.begin(); i != core->getData()->interfaces.end(); ++i)
-			{
-				int amxIndex = 0;
-				if (!amx_FindPublic(*i, "Streamer_OnItemStreamOut", &amxIndex))
-				{
-					amx_Push(*i, static_cast<cell>(std::get<2>(*c)));
-					amx_Push(*i, static_cast<cell>(std::get<1>(*c)));
-					amx_Push(*i, static_cast<cell>(std::get<0>(*c)));
-					amx_Exec(*i, NULL, amxIndex);
-				}
-			}
+			considerItem(i->second);
 		}
 	}
+	if (!bestItem)
+	{
+		return;
+	}
+	const int bestItemId = Traits::id(**bestItem);
+	if (bestItemId == visibleItem)
+	{
+		return;
+	}
+	if (visibleItem)
+	{
+		Traits::hide(player);
+		typename std::unordered_map<int, typename Traits::SharedItem>::const_iterator i = Traits::items().find(visibleItem);
+		if (i != Traits::items().end() && i->second->streamCallbacks)
+		{
+			streamOutCallbacks.push_back(std::make_tuple(Traits::type, visibleItem, player.playerId));
+		}
+	}
+	Traits::delayedItem(player) = bestItemId;
 }
 
 void Streamer::discoverActors(Player &player, const std::vector<SharedCell> &cells)
@@ -590,24 +550,24 @@ void Streamer::discoverActors(Player &player, const std::vector<SharedCell> &cel
 	{
 		for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
 		{
-			for (std::unordered_map<int, Item::SharedActor>::const_iterator a = (*c)->actors.begin(); a != (*c)->actors.end(); ++a)
+			for (std::vector<Item::SharedActor>::const_iterator a = (*c)->actors.get().begin(); a != (*c)->actors.get().end(); ++a)
 			{
-				for (std::unordered_set<int>::const_iterator w = a->second->worlds.begin(); w != a->second->worlds.end(); ++w)
+				for (std::unordered_set<int>::const_iterator w = (*a)->worlds.begin(); w != (*a)->worlds.end(); ++w)
 				{
 					if (player.worldId != *w && *w != -1)
 					{
 						continue;
 					}
 
-					std::unordered_map<std::pair<int, int>, Item::SharedActor, pair_hash>::iterator d = core->getData()->discoveredActors.find(std::make_pair(a->first, *w));
+					std::unordered_map<std::pair<int, int>, Item::SharedActor, pair_hash>::iterator d = core->getData()->discoveredActors.find(std::make_pair((*a)->actorId, *w));
 					if (d == core->getData()->discoveredActors.end())
 					{
 						const int playerWorldId = *w == -1 ? -1 : player.worldId;
-						if (doesPlayerSatisfyConditions(a->second->players, player.playerId, a->second->interiors, player.interiorId, a->second->worlds, playerWorldId, a->second->areas, player.internalAreas, a->second->inverseAreaChecking))
+						if (doesPlayerSatisfyConditions((*a)->players, player.playerId, (*a)->interiors, player.interiorId, (*a)->worlds, playerWorldId, (*a)->areas, player.internalAreas, (*a)->inverseAreaChecking))
 						{
-							if (a->second->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF || boost::geometry::comparable_distance(player.position, Eigen::Vector3f(a->second->position + a->second->positionOffset)) < (a->second->comparableStreamDistance * player.radiusMultipliers[STREAMER_TYPE_ACTOR]))
+							if ((*a)->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF || boost::geometry::comparable_distance(player.position, Eigen::Vector3f((*a)->position + (*a)->positionOffset)) < ((*a)->comparableStreamDistance * player.radiusMultipliers[STREAMER_TYPE_ACTOR]))
 							{
-								core->getData()->discoveredActors.insert(std::make_pair(std::make_pair(a->first, *w), a->second));
+								core->getData()->discoveredActors.insert(std::make_pair(std::make_pair((*a)->actorId, *w), *a));
 							}
 						}
 					}
@@ -705,607 +665,6 @@ bool Streamer::processPlayerArea(Player &player, const Item::SharedArea &a, cons
 		}
 	}
 	return inArea;
-}
-
-void Streamer::processCheckpoints(Player &player, const std::vector<SharedCell> &cells)
-{
-	Profiler::Scope profilerScope(Profiler::SECTION_CHECKPOINTS);
-	std::multimap<std::pair<int, float>, Item::SharedCheckpoint, Item::PairCompare> discoveredCheckpoints;
-	for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
-	{
-		for (std::unordered_map<int, Item::SharedCheckpoint>::const_iterator d = (*c)->checkpoints.begin(); d != (*c)->checkpoints.end(); ++d)
-		{
-			float distance = std::numeric_limits<float>::infinity();
-			if (doesPlayerSatisfyConditions(d->second->players, player.playerId, d->second->interiors, player.interiorId, d->second->worlds, player.worldId, d->second->areas, player.internalAreas, d->second->inverseAreaChecking))
-			{
-				if (d->second->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
-				{
-					distance = std::numeric_limits<float>::infinity() * -1.0f;
-				}
-				else
-				{
-					distance = static_cast<float>(boost::geometry::comparable_distance(player.position, Eigen::Vector3f(d->second->position + d->second->positionOffset)));
-				}
-			}
-			if (distance < (d->second->comparableStreamDistance * player.radiusMultipliers[STREAMER_TYPE_CP]))
-			{
-				discoveredCheckpoints.insert(std::make_pair(std::make_pair(d->second->priority, distance), d->second));
-			}
-			else
-			{
-				if (d->first == player.visibleCheckpoint)
-				{
-					ompgdk::DisablePlayerCheckpoint(player.playerId);
-					if (d->second->streamCallbacks)
-					{
-						streamOutCallbacks.push_back(std::make_tuple(STREAMER_TYPE_CP, d->second->checkpointId, player.playerId));
-					}
-					player.activeCheckpoint = 0;
-					player.visibleCheckpoint = 0;
-
-				}
-			}
-		}
-	}
-	if (!discoveredCheckpoints.empty())
-	{
-		std::multimap<std::pair<int, float>, Item::SharedCheckpoint, Item::PairCompare>::iterator d = discoveredCheckpoints.begin();
-		if (d->second->checkpointId != player.visibleCheckpoint)
-		{
-			if (player.visibleCheckpoint)
-			{
-				ompgdk::DisablePlayerCheckpoint(player.playerId);
-				if (d->second->streamCallbacks)
-				{
-					streamOutCallbacks.push_back(std::make_tuple(STREAMER_TYPE_CP, d->second->checkpointId, player.playerId));
-				}
-				player.activeCheckpoint = 0;
-			}
-			player.delayedCheckpoint = d->second->checkpointId;
-		}
-		if (d->second->cell)
-		{
-			player.visibleCell->checkpoints.insert(std::make_pair(d->second->checkpointId, d->second));
-		}
-	}
-}
-
-void Streamer::processMapIcons(Player &player, const std::vector<SharedCell> &cells)
-{
-	Profiler::Scope profilerScope(Profiler::SECTION_MAP_ICONS);
-	std::multimap<std::pair<int, float>, Item::SharedMapIcon, Item::PairCompare> discoveredMapIcons, existingMapIcons;
-	for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
-	{
-		for (std::unordered_map<int, Item::SharedMapIcon>::const_iterator m = (*c)->mapIcons.begin(); m != (*c)->mapIcons.end(); ++m)
-		{
-			float distance = std::numeric_limits<float>::infinity();
-			if (doesPlayerSatisfyConditions(m->second->players, player.playerId, m->second->interiors, player.interiorId, m->second->worlds, player.worldId, m->second->areas, player.internalAreas, m->second->inverseAreaChecking))
-			{
-				if (m->second->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
-				{
-					distance = std::numeric_limits<float>::infinity() * -1.0f;
-				}
-				else
-				{
-					distance = static_cast<float>(boost::geometry::comparable_distance(player.position, Eigen::Vector3f(m->second->position + m->second->positionOffset)));
-				}
-			}
-			std::unordered_map<int, int>::iterator i = player.internalMapIcons.find(m->first);
-			if (distance < (m->second->comparableStreamDistance * player.radiusMultipliers[STREAMER_TYPE_MAP_ICON]))
-			{
-				if (i == player.internalMapIcons.end())
-				{
-					discoveredMapIcons.insert(std::make_pair(std::make_pair(m->second->priority, distance), m->second));
-				}
-				else
-				{
-					if (m->second->cell)
-					{
-						player.visibleCell->mapIcons.insert(*m);
-					}
-					existingMapIcons.insert(std::make_pair(std::make_pair(m->second->priority, distance), m->second));
-				}
-			}
-			else
-			{
-				if (i != player.internalMapIcons.end())
-				{
-					ompgdk::RemovePlayerMapIcon(player.playerId, i->second);
-					if (m->second->streamCallbacks)
-					{
-						streamOutCallbacks.push_back(std::make_tuple(STREAMER_TYPE_MAP_ICON, m->first, player.playerId));
-					}
-					player.mapIconIdentifier.remove(i->second, player.internalMapIcons.size());
-					player.internalMapIcons.erase(i);
-				}
-			}
-		}
-	}
-	for (std::multimap<std::pair<int, float>, Item::SharedMapIcon, Item::PairCompare>::iterator d = discoveredMapIcons.begin(); d != discoveredMapIcons.end(); ++d)
-	{
-		std::unordered_map<int, int>::iterator i = player.internalMapIcons.find(d->second->mapIconId);
-		if (i != player.internalMapIcons.end())
-		{
-			continue;
-		}
-		if (player.internalMapIcons.size() >= player.maxVisibleMapIcons)
-		{
-			std::multimap<std::pair<int, float>, Item::SharedMapIcon, Item::PairCompare>::reverse_iterator e = existingMapIcons.rbegin();
-			if (e != existingMapIcons.rend())
-			{
-				if (e->first.first < d->first.first || (e->first.second > STREAMER_STATIC_DISTANCE_CUTOFF && d->first.second < e->first.second))
-				{
-					std::unordered_map<int, int>::iterator j = player.internalMapIcons.find(e->second->mapIconId);
-					if (j != player.internalMapIcons.end())
-					{
-						ompgdk::RemovePlayerMapIcon(player.playerId, j->second);
-						if (e->second->streamCallbacks)
-						{
-							streamOutCallbacks.push_back(std::make_tuple(STREAMER_TYPE_MAP_ICON, e->second->mapIconId, player.playerId));
-						}
-						player.mapIconIdentifier.remove(j->second, player.internalMapIcons.size());
-						player.internalMapIcons.erase(j);
-					}
-					if (e->second->cell)
-					{
-						player.visibleCell->mapIcons.erase(e->second->mapIconId);
-					}
-					existingMapIcons.erase(--e.base());
-				}
-			}
-			if (player.internalMapIcons.size() >= player.maxVisibleMapIcons)
-			{
-				break;
-			}
-		}
-		int internalId = player.mapIconIdentifier.get();
-		ompgdk::SetPlayerMapIcon(player.playerId, internalId, d->second->position[0], d->second->position[1], d->second->position[2], d->second->type, d->second->color, d->second->style);
-		if (d->second->streamCallbacks)
-		{
-			streamInCallbacks.push_back(std::make_tuple(STREAMER_TYPE_MAP_ICON, d->second->mapIconId, player.playerId));
-		}
-		player.internalMapIcons.insert(std::make_pair(d->second->mapIconId, internalId));
-		if (d->second->cell)
-		{
-			player.visibleCell->mapIcons.insert(std::make_pair(d->second->mapIconId, d->second));
-		}
-	}
-}
-
-void Streamer::processObjects(Player &player, const std::vector<SharedCell> &cells)
-{
-	Profiler::Scope profilerScope(Profiler::SECTION_OBJECTS);
-	std::multimap<std::pair<int, float>, Item::SharedObject, Item::PairCompare> discoveredObjects, existingObjects;
-	for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
-	{
-		for (std::unordered_map<int, Item::SharedObject>::const_iterator o = (*c)->objects.begin(); o != (*c)->objects.end(); ++o)
-		{
-			float distance = std::numeric_limits<float>::infinity();
-			if (doesPlayerSatisfyConditions(o->second->players, player.playerId, o->second->interiors, player.interiorId, o->second->attach ? o->second->attach->worlds : o->second->worlds, player.worldId, o->second->areas, player.internalAreas, o->second->inverseAreaChecking))
-			{
-				if (o->second->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
-				{
-					distance = std::numeric_limits<float>::infinity() * -1.0f;
-				}
-				else
-				{
-					if (o->second->attach)
-					{
-						distance = static_cast<float>(boost::geometry::comparable_distance(player.position, o->second->attach->position)) + std::numeric_limits<float>::epsilon();
-					}
-					else
-					{
-						distance = static_cast<float>(boost::geometry::comparable_distance(player.position, Eigen::Vector3f(o->second->position + o->second->positionOffset)));
-					}
-				}
-			}
-			std::unordered_map<int, int>::iterator i = player.internalObjects.find(o->first);
-			if (distance < (o->second->comparableStreamDistance * player.radiusMultipliers[STREAMER_TYPE_OBJECT]))
-			{
-				if (i == player.internalObjects.end())
-				{
-					discoveredObjects.insert(std::make_pair(std::make_pair(o->second->priority, distance), o->second));
-				}
-				else
-				{
-					if (o->second->cell)
-					{
-						player.visibleCell->objects.insert(*o);
-					}
-					existingObjects.insert(std::make_pair(std::make_pair(o->second->priority, distance), o->second));
-				}
-			}
-			else
-			{
-				if (i != player.internalObjects.end())
-				{
-					ompgdk::DestroyPlayerObject(player.playerId, i->second);
-					if (o->second->streamCallbacks)
-					{
-						streamOutCallbacks.push_back(std::make_tuple(STREAMER_TYPE_OBJECT, o->first, player.playerId));
-					}
-					player.eraseInternalObject(i);
-				}
-			}
-		}
-	}
-	for (std::multimap<std::pair<int, float>, Item::SharedObject, Item::PairCompare>::iterator d = discoveredObjects.begin(); d != discoveredObjects.end(); ++d)
-	{
-		std::unordered_map<int, int>::iterator i = player.internalObjects.find(d->second->objectId);
-		if (i != player.internalObjects.end())
-		{
-			continue;
-		}
-		int internalBaseId = INVALID_STREAMER_ID;
-		if (d->second->attach)
-		{
-			if (d->second->attach->object != INVALID_STREAMER_ID)
-			{
-				std::unordered_map<int, int>::iterator j = player.internalObjects.find(d->second->attach->object);
-				if (j == player.internalObjects.end())
-				{
-					continue;
-				}
-				internalBaseId = j->second;
-			}
-		}
-		if (player.internalObjects.size() >= player.currentVisibleObjects)
-		{
-			std::multimap<std::pair<int, float>, Item::SharedObject, Item::PairCompare>::reverse_iterator e = existingObjects.rbegin();
-			if (e != existingObjects.rend())
-			{
-				if (e->first.first < d->first.first || (e->first.second > STREAMER_STATIC_DISTANCE_CUTOFF && d->first.second < e->first.second))
-				{
-					std::unordered_map<int, int>::iterator j = player.internalObjects.find(e->second->objectId);
-					if (j != player.internalObjects.end())
-					{
-						ompgdk::DestroyPlayerObject(player.playerId, j->second);
-						if (e->second->streamCallbacks)
-						{
-							streamOutCallbacks.push_back(std::make_tuple(STREAMER_TYPE_OBJECT, e->second->objectId, player.playerId));
-						}
-						player.eraseInternalObject(j);
-					}
-					if (e->second->cell)
-					{
-						player.visibleCell->objects.erase(e->second->objectId);
-					}
-					existingObjects.erase(--e.base());
-				}
-			}
-		}
-		if (player.internalObjects.size() >= player.maxVisibleObjects)
-		{
-			player.currentVisibleObjects = player.internalObjects.size();
-			break;
-		}
-		int internalId = ompgdk::CreatePlayerObject(player.playerId, d->second->modelId, d->second->position[0], d->second->position[1], d->second->position[2], d->second->rotation[0], d->second->rotation[1], d->second->rotation[2], d->second->drawDistance);
-		if (internalId == INVALID_OBJECT_ID)
-		{
-			player.currentVisibleObjects = player.internalObjects.size();
-			break;
-		}
-		if (d->second->streamCallbacks)
-		{
-			streamInCallbacks.push_back(std::make_tuple(STREAMER_TYPE_OBJECT, d->second->objectId, player.playerId));
-		}
-		if (d->second->attach)
-		{
-			if (internalBaseId != INVALID_STREAMER_ID)
-			{
-				ompgdk::AttachPlayerObjectToObject(player.playerId, internalId, internalBaseId, d->second->attach->positionOffset[0], d->second->attach->positionOffset[1], d->second->attach->positionOffset[2], d->second->attach->rotation[0], d->second->attach->rotation[1], d->second->attach->rotation[2], d->second->attach->syncRotation);
-			}
-			else if (d->second->attach->player != INVALID_PLAYER_ID)
-			{
-				ompgdk::AttachPlayerObjectToPlayer(player.playerId, internalId, d->second->attach->player, d->second->attach->positionOffset[0], d->second->attach->positionOffset[1], d->second->attach->positionOffset[2], d->second->attach->rotation[0], d->second->attach->rotation[1], d->second->attach->rotation[2]);
-			}
-			else if (d->second->attach->vehicle != INVALID_VEHICLE_ID)
-			{
-				ompgdk::AttachPlayerObjectToVehicle(player.playerId, internalId, d->second->attach->vehicle, d->second->attach->positionOffset[0], d->second->attach->positionOffset[1], d->second->attach->positionOffset[2], d->second->attach->rotation[0], d->second->attach->rotation[1], d->second->attach->rotation[2]);
-			}
-		}
-		else if (d->second->move)
-		{
-			ompgdk::MovePlayerObject(player.playerId, internalId, std::get<0>(d->second->move->position)[0], std::get<0>(d->second->move->position)[1], std::get<0>(d->second->move->position)[2], d->second->move->speed, std::get<0>(d->second->move->rotation)[0], std::get<0>(d->second->move->rotation)[1], std::get<0>(d->second->move->rotation)[2]);
-		}
-		for (std::unordered_map<int, Item::Object::Material>::iterator m = d->second->materials.begin(); m != d->second->materials.end(); ++m)
-		{
-			if (m->second.main)
-			{
-				ompgdk::SetPlayerObjectMaterial(player.playerId, internalId, m->first, m->second.main->modelId, m->second.main->txdFileName.c_str(), m->second.main->textureName.c_str(), m->second.main->materialColor);
-			}
-			else if (m->second.text)
-			{
-				ompgdk::SetPlayerObjectMaterialText(player.playerId, internalId, Utility::getMaterialTextForLanguage(m->second.text, player.language).c_str(), m->first, m->second.text->materialSize, m->second.text->fontFace.c_str(), m->second.text->fontSize, m->second.text->bold, m->second.text->fontColor, m->second.text->backColor, m->second.text->textAlignment);
-			}
-		}
-		if (d->second->noCameraCollision)
-		{
-			ompgdk::SetPlayerObjectNoCameraCol(player.playerId, internalId);
-		}
-		player.insertInternalObject(d->second->objectId, internalId);
-		if (d->second->cell)
-		{
-			player.visibleCell->objects.insert(std::make_pair(d->second->objectId, d->second));
-		}
-	}
-}
-
-void Streamer::processPickups(Player &player, const std::vector<SharedCell> &cells)
-{
-	Profiler::Scope profilerScope(Profiler::SECTION_PICKUPS);
-	std::multimap<std::pair<int, float>, Item::SharedPickup, Item::PairCompare> discoveredPickups, existingPickups;
-	for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
-	{
-		for (std::unordered_map<int, Item::SharedPickup>::const_iterator p = (*c)->pickups.begin(); p != (*c)->pickups.end(); ++p)
-		{
-			float distance = std::numeric_limits<float>::infinity();
-			if (doesPlayerSatisfyConditions(p->second->players, player.playerId, p->second->interiors, player.interiorId, p->second->worlds, player.worldId, p->second->areas, player.internalAreas, p->second->inverseAreaChecking))
-			{
-				if (p->second->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
-				{
-					distance = std::numeric_limits<float>::infinity() * -1.0f;
-				}
-				else
-				{
-					distance = static_cast<float>(boost::geometry::comparable_distance(player.position, Eigen::Vector3f(p->second->position + p->second->positionOffset)));
-				}
-			}
-			std::unordered_map<int, int>::iterator i = player.internalPickups.find(p->first);
-			if (distance < (p->second->comparableStreamDistance * player.radiusMultipliers[STREAMER_TYPE_PICKUP]))
-			{
-				if (i == player.internalPickups.end())
-				{
-					discoveredPickups.insert(std::make_pair(std::make_pair(p->second->priority, distance), p->second));
-				}
-				else
-				{
-					if (p->second->cell)
-					{
-						player.visibleCell->pickups.insert(*p);
-					}
-					existingPickups.insert(std::make_pair(std::make_pair(p->second->priority, distance), p->second));
-				}
-			}
-			else
-			{
-				if (i != player.internalPickups.end())
-				{
-					ompgdk::DestroyPlayerPickup(player.playerId, i->second);
-					if (p->second->streamCallbacks)
-					{
-						streamOutCallbacks.push_back(std::make_tuple(STREAMER_TYPE_PICKUP, p->first, player.playerId));
-					}
-					player.eraseInternalPickup(i);
-				}
-			}
-		}
-	}
-	for (std::multimap<std::pair<int, float>, Item::SharedPickup, Item::PairCompare>::iterator d = discoveredPickups.begin(); d != discoveredPickups.end(); ++d)
-	{
-		std::unordered_map<int, int>::iterator i = player.internalPickups.find(d->second->pickupId);
-		if (i != player.internalPickups.end())
-		{
-			continue;
-		}
-		if (player.internalPickups.size() >= player.maxVisiblePickups)
-		{
-			std::multimap<std::pair<int, float>, Item::SharedPickup, Item::PairCompare>::reverse_iterator e = existingPickups.rbegin();
-			if (e != existingPickups.rend())
-			{
-				if (e->first.first < d->first.first || (e->first.second > STREAMER_STATIC_DISTANCE_CUTOFF && d->first.second < e->first.second))
-				{
-					std::unordered_map<int, int>::iterator j = player.internalPickups.find(e->second->pickupId);
-					if (j != player.internalPickups.end())
-					{
-						ompgdk::DestroyPlayerPickup(player.playerId, j->second);
-						if (e->second->streamCallbacks)
-						{
-							streamOutCallbacks.push_back(std::make_tuple(STREAMER_TYPE_PICKUP, e->second->pickupId, player.playerId));
-						}
-						player.eraseInternalPickup(j);
-					}
-					if (e->second->cell)
-					{
-						player.visibleCell->pickups.erase(e->second->pickupId);
-					}
-					existingPickups.erase(--e.base());
-				}
-			}
-			if (player.internalPickups.size() >= player.maxVisiblePickups)
-			{
-				break;
-			}
-		}
-		int internalId = ompgdk::CreatePlayerPickup(player.playerId, d->second->modelId, d->second->type, d->second->position[0], d->second->position[1], d->second->position[2], -1);
-		if (internalId == INVALID_PICKUP_ID)
-		{
-			break;
-		}
-		if (d->second->streamCallbacks)
-		{
-			streamInCallbacks.push_back(std::make_tuple(STREAMER_TYPE_PICKUP, d->second->pickupId, player.playerId));
-		}
-		player.insertInternalPickup(d->second->pickupId, internalId);
-		if (d->second->cell)
-		{
-			player.visibleCell->pickups.insert(std::make_pair(d->second->pickupId, d->second));
-		}
-	}
-}
-
-void Streamer::processRaceCheckpoints(Player &player, const std::vector<SharedCell> &cells)
-{
-	Profiler::Scope profilerScope(Profiler::SECTION_RACE_CHECKPOINTS);
-	std::multimap<std::pair<int, float>, Item::SharedRaceCheckpoint, Item::PairCompare> discoveredRaceCheckpoints;
-	for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
-	{
-		for (std::unordered_map<int, Item::SharedRaceCheckpoint>::const_iterator r = (*c)->raceCheckpoints.begin(); r != (*c)->raceCheckpoints.end(); ++r)
-		{
-			float distance = std::numeric_limits<float>::infinity();
-			if (doesPlayerSatisfyConditions(r->second->players, player.playerId, r->second->interiors, player.interiorId, r->second->worlds, player.worldId, r->second->areas, player.internalAreas, r->second->inverseAreaChecking))
-			{
-				if (r->second->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
-				{
-					distance = std::numeric_limits<float>::infinity() * -1.0f;
-				}
-				else
-				{
-					distance = static_cast<float>(boost::geometry::comparable_distance(player.position, Eigen::Vector3f(r->second->position + r->second->positionOffset)));
-				}
-			}
-			if (distance < (r->second->comparableStreamDistance * player.radiusMultipliers[STREAMER_TYPE_RACE_CP]))
-			{
-				discoveredRaceCheckpoints.insert(std::make_pair(std::make_pair(r->second->priority, distance), r->second));
-			}
-			else
-			{
-				if (r->first == player.visibleRaceCheckpoint)
-				{
-					ompgdk::DisablePlayerRaceCheckpoint(player.playerId);
-					if (r->second->streamCallbacks)
-					{
-						streamOutCallbacks.push_back(std::make_tuple(STREAMER_TYPE_RACE_CP, r->second->raceCheckpointId, player.playerId));
-					}
-					player.activeRaceCheckpoint = 0;
-					player.visibleRaceCheckpoint = 0;
-				}
-			}
-		}
-	}
-	if (!discoveredRaceCheckpoints.empty())
-	{
-		std::multimap<std::pair<int, float>, Item::SharedRaceCheckpoint, Item::PairCompare>::iterator d = discoveredRaceCheckpoints.begin();
-		if (d->second->raceCheckpointId != player.visibleRaceCheckpoint)
-		{
-			if (player.visibleRaceCheckpoint)
-			{
-				ompgdk::DisablePlayerRaceCheckpoint(player.playerId);
-				if (d->second->streamCallbacks)
-				{
-					streamOutCallbacks.push_back(std::make_tuple(STREAMER_TYPE_RACE_CP, d->second->raceCheckpointId, player.playerId));
-				}
-				player.activeRaceCheckpoint = 0;
-			}
-			player.delayedRaceCheckpoint = d->second->raceCheckpointId;
-		}
-		if (d->second->cell)
-		{
-			player.visibleCell->raceCheckpoints.insert(std::make_pair(d->second->raceCheckpointId, d->second));
-		}
-	}
-}
-
-void Streamer::processTextLabels(Player &player, const std::vector<SharedCell> &cells)
-{
-	Profiler::Scope profilerScope(Profiler::SECTION_TEXT_LABELS);
-	std::multimap<std::pair<int, float>, Item::SharedTextLabel, Item::PairCompare> discoveredTextLabels, existingTextLabels;
-	for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
-	{
-		for (std::unordered_map<int, Item::SharedTextLabel>::const_iterator t = (*c)->textLabels.begin(); t != (*c)->textLabels.end(); ++t)
-		{
-			float distance = std::numeric_limits<float>::infinity();
-			if (doesPlayerSatisfyConditions(t->second->players, player.playerId, t->second->interiors, player.interiorId, t->second->attach ? t->second->attach->worlds : t->second->worlds, player.worldId, t->second->areas, player.internalAreas, t->second->inverseAreaChecking))
-			{
-				if (t->second->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
-				{
-					distance = std::numeric_limits<float>::infinity() * -1.0f;
-				}
-				else
-				{
-					if (t->second->attach)
-					{
-						distance = static_cast<float>(boost::geometry::comparable_distance(player.position, t->second->attach->position));
-					}
-					else
-					{
-						distance = static_cast<float>(boost::geometry::comparable_distance(player.position, Eigen::Vector3f(t->second->position + t->second->positionOffset)));
-					}
-				}
-			}
-			std::unordered_map<int, int>::iterator i = player.internalTextLabels.find(t->first);
-			if (distance < (t->second->comparableStreamDistance * player.radiusMultipliers[STREAMER_TYPE_3D_TEXT_LABEL]))
-			{
-				if (i == player.internalTextLabels.end())
-				{
-					discoveredTextLabels.insert(std::make_pair(std::make_pair(t->second->priority, distance), t->second));
-				}
-				else
-				{
-					if (t->second->cell)
-					{
-						player.visibleCell->textLabels.insert(*t);
-					}
-					existingTextLabels.insert(std::make_pair(std::make_pair(t->second->priority, distance), t->second));
-				}
-			}
-			else
-			{
-				if (i != player.internalTextLabels.end())
-				{
-					ompgdk::DeletePlayer3DTextLabel(player.playerId, i->second);
-					if (t->second->streamCallbacks)
-					{
-						streamOutCallbacks.push_back(std::make_tuple(STREAMER_TYPE_3D_TEXT_LABEL, t->first, player.playerId));
-					}
-					player.internalTextLabels.erase(i);
-				}
-			}
-		}
-	}
-	for (std::multimap<std::pair<int, float>, Item::SharedTextLabel, Item::PairCompare>::iterator d = discoveredTextLabels.begin(); d != discoveredTextLabels.end(); ++d)
-	{
-		std::unordered_map<int, int>::iterator i = player.internalTextLabels.find(d->second->textLabelId);
-		if (i != player.internalTextLabels.end())
-		{
-			continue;
-		}
-		if (player.internalTextLabels.size() >= player.currentVisibleTextLabels)
-		{
-			std::multimap<std::pair<int, float>, Item::SharedTextLabel, Item::PairCompare>::reverse_iterator e = existingTextLabels.rbegin();
-			if (e != existingTextLabels.rend())
-			{
-				if (e->first.first < d->first.first || (e->first.second > STREAMER_STATIC_DISTANCE_CUTOFF && d->first.second < e->first.second))
-				{
-					std::unordered_map<int, int>::iterator j = player.internalTextLabels.find(e->second->textLabelId);
-					if (j != player.internalTextLabels.end())
-					{
-						ompgdk::DeletePlayer3DTextLabel(player.playerId, j->second);
-						if (e->second->streamCallbacks)
-						{
-							streamOutCallbacks.push_back(std::make_tuple(STREAMER_TYPE_3D_TEXT_LABEL, e->second->textLabelId, player.playerId));
-						}
-						player.internalTextLabels.erase(j);
-					}
-					if (e->second->cell)
-					{
-						player.visibleCell->textLabels.erase(e->second->textLabelId);
-					}
-					existingTextLabels.erase(--e.base());
-				}
-			}
-		}
-		if (player.internalTextLabels.size() >= player.maxVisibleTextLabels)
-		{
-			player.currentVisibleTextLabels = player.internalTextLabels.size();
-			break;
-		}
-		int internalId = ompgdk::CreatePlayer3DTextLabel(player.playerId, Utility::getTextLabelTextForLanguage(d->second, player.language).c_str(), d->second->color, d->second->position[0], d->second->position[1], d->second->position[2], d->second->drawDistance, d->second->attach ? d->second->attach->player : INVALID_PLAYER_ID, d->second->attach ? d->second->attach->vehicle : INVALID_VEHICLE_ID, d->second->testLOS);
-		if (internalId == INVALID_TEXT_LABEL_ID)
-		{
-			player.currentVisibleTextLabels = player.internalTextLabels.size();
-			break;
-		}
-		if (d->second->streamCallbacks)
-		{
-			streamInCallbacks.push_back(std::make_tuple(STREAMER_TYPE_3D_TEXT_LABEL, d->second->textLabelId, player.playerId));
-		}
-		player.internalTextLabels.insert(std::make_pair(d->second->textLabelId, internalId));
-		if (d->second->cell)
-		{
-			player.visibleCell->textLabels.insert(std::make_pair(d->second->textLabelId, d->second));
-		}
-	}
 }
 
 void Streamer::processActiveItems()
@@ -1486,87 +845,111 @@ void Streamer::processAttachedAreas()
 	}
 }
 
+template<typename T, typename RemoveFromGrid>
+static void applyAttachParentState(const std::shared_ptr<T> &item, bool valid, const Eigen::Vector3f &position, int worldId, RemoveFromGrid removeFromGrid)
+{
+	Utility::setOnlyValueInContainer(item->attach->worlds, worldId);
+	if (!valid)
+	{
+		item->attach->position.fill(std::numeric_limits<float>::infinity());
+		return;
+	}
+	const Eigen::Vector3f previousPosition = item->attach->position;
+	item->attach->position = position;
+	if (item->cell && !position.isApprox(previousPosition))
+	{
+		removeFromGrid(item);
+	}
+}
+
+template<typename T>
+static Streaming::AttachParent getPlayerOrVehicleAttachParent(const T &item)
+{
+	if (item.attach)
+	{
+		if (item.attach->player != INVALID_PLAYER_ID)
+		{
+			return Streaming::AttachParent{ Streaming::ATTACH_PARENT_PLAYER, item.attach->player };
+		}
+		if (item.attach->vehicle != INVALID_VEHICLE_ID)
+		{
+			return Streaming::AttachParent{ Streaming::ATTACH_PARENT_VEHICLE, item.attach->vehicle };
+		}
+	}
+	return Streaming::AttachParent{ Streaming::ATTACH_PARENT_OTHER, -1 };
+}
+
 void Streamer::processAttachedObjects()
 {
 	Profiler::Scope profilerScope(Profiler::SECTION_ATTACHED_OBJECTS);
-	for (std::unordered_set<Item::SharedObject>::iterator o = attachedObjects.begin(); o != attachedObjects.end(); ++o)
+	auto removeFromGrid = [](const Item::SharedObject &object)
 	{
-		if ((*o)->attach)
+		core->getGrid()->removeObject(object, true);
+	};
+	attachedObjects.process(attachmentCache,
+		[](const Item::Object &object)
 		{
-			bool adjust = false;
-			Eigen::Vector3f position = (*o)->attach->position;
-			if ((*o)->attach->object != INVALID_STREAMER_ID)
+			if (object.attach && object.attach->object != INVALID_STREAMER_ID)
 			{
-				std::unordered_map<int, Item::SharedObject>::iterator p = core->getData()->objects.find((*o)->attach->object);
-				if (p != core->getData()->objects.end())
-				{
-					(*o)->attach->position = p->second->position;
-					if ((*o)->attach->worlds != p->second->worlds)
-					{
-						(*o)->attach->worlds = p->second->worlds;
-					}
-					adjust = true;
-				}
+				return Streaming::AttachParent{ Streaming::ATTACH_PARENT_OTHER, -1 };
 			}
-			else if ((*o)->attach->player != INVALID_PLAYER_ID)
+			return getPlayerOrVehicleAttachParent(object);
+		},
+		[&](const Item::SharedObject &object, bool valid, const Eigen::Vector3f &position, int worldId)
+		{
+			applyAttachParentState(object, valid, position, worldId, removeFromGrid);
+		},
+		[&](const Item::SharedObject &object)
+		{
+			if (!object->attach)
 			{
-				int worldId = 0;
-				adjust = attachmentCache.getPlayerPosition((*o)->attach->player, (*o)->attach->position, worldId);
-				Utility::setOnlyValueInContainer((*o)->attach->worlds, worldId);
+				return;
 			}
-			else if ((*o)->attach->vehicle != INVALID_VEHICLE_ID)
+			if (object->attach->object == INVALID_STREAMER_ID)
 			{
-				int worldId = 0;
-				adjust = attachmentCache.getVehiclePosition((*o)->attach->vehicle, (*o)->attach->position, worldId);
-				Utility::setOnlyValueInContainer((*o)->attach->worlds, worldId);
+				object->attach->position.fill(std::numeric_limits<float>::infinity());
+				return;
 			}
-			if (adjust)
+			std::unordered_map<int, Item::SharedObject>::iterator parent = core->getData()->objects.find(object->attach->object);
+			if (parent == core->getData()->objects.end())
 			{
-				if ((*o)->cell && !(*o)->attach->position.isApprox(position))
-				{
-					core->getGrid()->removeObject(*o, true);
-				}
+				object->attach->position.fill(std::numeric_limits<float>::infinity());
+				return;
 			}
-			else
+			const Eigen::Vector3f previousPosition = object->attach->position;
+			object->attach->position = parent->second->position;
+			if (object->attach->worlds != parent->second->worlds)
 			{
-				(*o)->attach->position.fill(std::numeric_limits<float>::infinity());
+				object->attach->worlds = parent->second->worlds;
 			}
-		}
-	}
+			if (object->cell && !object->attach->position.isApprox(previousPosition))
+			{
+				removeFromGrid(object);
+			}
+		});
 }
 
 void Streamer::processAttachedTextLabels()
 {
 	Profiler::Scope profilerScope(Profiler::SECTION_ATTACHED_TEXT_LABELS);
-	for (std::unordered_set<Item::SharedTextLabel>::iterator t = attachedTextLabels.begin(); t != attachedTextLabels.end(); ++t)
+	auto removeFromGrid = [](const Item::SharedTextLabel &textLabel)
 	{
-		if ((*t)->attach)
+		core->getGrid()->removeTextLabel(textLabel, true);
+	};
+	attachedTextLabels.process(attachmentCache,
+		[](const Item::TextLabel &textLabel)
 		{
-			bool adjust = false;
-			Eigen::Vector3f position = (*t)->attach->position;
-			if ((*t)->attach->player != INVALID_PLAYER_ID)
+			return getPlayerOrVehicleAttachParent(textLabel);
+		},
+		[&](const Item::SharedTextLabel &textLabel, bool valid, const Eigen::Vector3f &position, int worldId)
+		{
+			applyAttachParentState(textLabel, valid, position, worldId, removeFromGrid);
+		},
+		[](const Item::SharedTextLabel &textLabel)
+		{
+			if (textLabel->attach)
 			{
-				int worldId = 0;
-				adjust = attachmentCache.getPlayerPosition((*t)->attach->player, (*t)->attach->position, worldId);
-				Utility::setOnlyValueInContainer((*t)->attach->worlds, worldId);
+				textLabel->attach->position.fill(std::numeric_limits<float>::infinity());
 			}
-			else if ((*t)->attach->vehicle != INVALID_VEHICLE_ID)
-			{
-				int worldId = 0;
-				adjust = attachmentCache.getVehiclePosition((*t)->attach->vehicle, (*t)->attach->position, worldId);
-				Utility::setOnlyValueInContainer((*t)->attach->worlds, worldId);
-			}
-			if (adjust)
-			{
-				if ((*t)->cell && !(*t)->attach->position.isApprox(position))
-				{
-					core->getGrid()->removeTextLabel(*t, true);
-				}
-			}
-			else
-			{
-				(*t)->attach->position.fill(std::numeric_limits<float>::infinity());
-			}
-		}
-	}
+		});
 }

@@ -20,6 +20,7 @@
 #include "cell.h"
 #include "player.h"
 #include "streamer.h"
+#include "streaming/stream-mode.h"
 
 #include <vector>
 
@@ -40,9 +41,8 @@ public:
 
 	void performPlayerChunkUpdate(Player &player, bool automatic);
 
-	void discoverMapIcons(Player &player, const std::vector<SharedCell> &cells);
-	void discoverObjects(Player &player, const std::vector<SharedCell> &cells);
-	void discoverTextLabels(Player &player, const std::vector<SharedCell> &cells);
+	template<typename Traits>
+	void updateItems(Player &player, const std::vector<SharedCell> &cells, bool immediate);
 
 	std::size_t getChunkSize(int type);
 	bool setChunkSize(int type, std::size_t value);
@@ -63,15 +63,16 @@ public:
 	}
 
 private:
-	void streamMapIcons(Player &player, bool automatic);
-	void streamObjects(Player &player, bool automatic);
-	void streamTextLabels(Player &player, bool automatic);
+	static bool isChunkStreamedType(int type);
 
 	template<typename Traits>
 	void discoverItems(Player &player, const std::vector<SharedCell> &cells);
 
 	template<typename Traits>
-	bool isItemInStreamRange(const Player &player, const typename Traits::ItemType &item, float radiusMultiplier, float &distance);
+	void streamItems(Player &player, Streaming::StreamMode mode);
+
+	template<typename Traits>
+	void destroyItem(Player &player, std::unordered_map<int, int>::iterator internalItem);
 
 	std::vector<int> streamedItemIds;
 	std::size_t chunkSize[STREAMER_MAX_TYPES];

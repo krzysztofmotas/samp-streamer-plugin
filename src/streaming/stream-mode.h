@@ -1,0 +1,14 @@
+#ifndef STREAMING_STREAM_MODE_H
+#define STREAMING_STREAM_MODE_H
+
+namespace Streaming
+{
+	enum StreamMode
+	{
+		STREAM_MODE_AUTOMATIC,
+		STREAM_MODE_MANUAL,
+		STREAM_MODE_IMMEDIATE
+	};
+}
+
+#endif

@@ -1111,7 +1111,6 @@ cell AMX_NATIVE_CALL Natives::Streamer_DestroyAllVisibleItems(AMX *amx, cell *pa
 					if (serverWide || (q != core->getData()->pickups.end() && q->second->amx == amx))
 					{
 						ompgdk::DestroyPlayerPickup(p->first, i->second);
-						p->second.visibleCell->pickups.erase(i->first);
 						i = p->second.eraseInternalPickup(i);
 					}
 					else
@@ -1658,22 +1657,22 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetNearbyItems(AMX *amx, cell *params)
 		{
 			for (std::vector<SharedCell>::const_iterator p = pointCells.begin(); p != pointCells.end(); ++p)
 			{
-				for (std::unordered_map<int, Item::SharedObject>::const_iterator o = (*p)->objects.begin(); o != (*p)->objects.end(); ++o)
+				for (std::vector<Item::SharedObject>::const_iterator o = (*p)->objects.get().begin(); o != (*p)->objects.get().end(); ++o)
 				{
-					if (worldId == -1 || o->second->worlds.find(worldId) != o->second->worlds.end())
+					if (worldId == -1 || (*o)->worlds.find(worldId) != (*o)->worlds.end())
 					{
 						float distance = 0.0f;
-						if (o->second->attach)
+						if ((*o)->attach)
 						{
-							distance = static_cast<float>(boost::geometry::comparable_distance(position3d, o->second->attach->position));
+							distance = static_cast<float>(boost::geometry::comparable_distance(position3d, (*o)->attach->position));
 						}
 						else
 						{
-							distance = static_cast<float>(boost::geometry::comparable_distance(position3d, o->second->position));
+							distance = static_cast<float>(boost::geometry::comparable_distance(position3d, (*o)->position));
 						}
 						if (distance < range)
 						{
-							orderedItems.insert(std::pair<float, int>(distance, o->first));
+							orderedItems.insert(std::pair<float, int>(distance, (*o)->objectId));
 						}
 					}
 				}
@@ -1684,14 +1683,14 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetNearbyItems(AMX *amx, cell *params)
 		{
 			for (std::vector<SharedCell>::const_iterator p = pointCells.begin(); p != pointCells.end(); ++p)
 			{
-				for (std::unordered_map<int, Item::SharedPickup>::const_iterator q = (*p)->pickups.begin(); q != (*p)->pickups.end(); ++q)
+				for (std::vector<Item::SharedPickup>::const_iterator q = (*p)->pickups.get().begin(); q != (*p)->pickups.get().end(); ++q)
 				{
-					if (worldId == -1 || q->second->worlds.find(worldId) != q->second->worlds.end())
+					if (worldId == -1 || (*q)->worlds.find(worldId) != (*q)->worlds.end())
 					{
-						float distance = static_cast<float>(boost::geometry::comparable_distance(position3d, q->second->position));
+						float distance = static_cast<float>(boost::geometry::comparable_distance(position3d, (*q)->position));
 						if (distance < range)
 						{
-							orderedItems.insert(std::pair<float, int>(distance, q->first));
+							orderedItems.insert(std::pair<float, int>(distance, (*q)->pickupId));
 						}
 					}
 				}
@@ -1702,14 +1701,14 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetNearbyItems(AMX *amx, cell *params)
 		{
 			for (std::vector<SharedCell>::const_iterator p = pointCells.begin(); p != pointCells.end(); ++p)
 			{
-				for (std::unordered_map<int, Item::SharedCheckpoint>::const_iterator c = (*p)->checkpoints.begin(); c != (*p)->checkpoints.end(); ++c)
+				for (std::vector<Item::SharedCheckpoint>::const_iterator c = (*p)->checkpoints.get().begin(); c != (*p)->checkpoints.get().end(); ++c)
 				{
-					if (worldId == -1 || c->second->worlds.find(worldId) != c->second->worlds.end())
+					if (worldId == -1 || (*c)->worlds.find(worldId) != (*c)->worlds.end())
 					{
-						float distance = static_cast<float>(boost::geometry::comparable_distance(position3d, c->second->position));
+						float distance = static_cast<float>(boost::geometry::comparable_distance(position3d, (*c)->position));
 						if (distance < range)
 						{
-							orderedItems.insert(std::pair<float, int>(distance, c->first));
+							orderedItems.insert(std::pair<float, int>(distance, (*c)->checkpointId));
 						}
 					}
 				}
@@ -1720,14 +1719,14 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetNearbyItems(AMX *amx, cell *params)
 		{
 			for (std::vector<SharedCell>::const_iterator p = pointCells.begin(); p != pointCells.end(); ++p)
 			{
-				for (std::unordered_map<int, Item::SharedRaceCheckpoint>::const_iterator r = (*p)->raceCheckpoints.begin(); r != (*p)->raceCheckpoints.end(); ++r)
+				for (std::vector<Item::SharedRaceCheckpoint>::const_iterator r = (*p)->raceCheckpoints.get().begin(); r != (*p)->raceCheckpoints.get().end(); ++r)
 				{
-					if (worldId == -1 || r->second->worlds.find(worldId) != r->second->worlds.end())
+					if (worldId == -1 || (*r)->worlds.find(worldId) != (*r)->worlds.end())
 					{
-						float distance = static_cast<float>(boost::geometry::comparable_distance(position3d, r->second->position));
+						float distance = static_cast<float>(boost::geometry::comparable_distance(position3d, (*r)->position));
 						if (distance < range)
 						{
-							orderedItems.insert(std::pair<float, int>(distance, r->first));
+							orderedItems.insert(std::pair<float, int>(distance, (*r)->raceCheckpointId));
 						}
 					}
 				}
@@ -1738,14 +1737,14 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetNearbyItems(AMX *amx, cell *params)
 		{
 			for (std::vector<SharedCell>::const_iterator p = pointCells.begin(); p != pointCells.end(); ++p)
 			{
-				for (std::unordered_map<int, Item::SharedMapIcon>::const_iterator m = (*p)->mapIcons.begin(); m != (*p)->mapIcons.end(); ++m)
+				for (std::vector<Item::SharedMapIcon>::const_iterator m = (*p)->mapIcons.get().begin(); m != (*p)->mapIcons.get().end(); ++m)
 				{
-					if (worldId == -1 || m->second->worlds.find(worldId) != m->second->worlds.end())
+					if (worldId == -1 || (*m)->worlds.find(worldId) != (*m)->worlds.end())
 					{
-						float distance = static_cast<float>(boost::geometry::comparable_distance(position3d, m->second->position));
+						float distance = static_cast<float>(boost::geometry::comparable_distance(position3d, (*m)->position));
 						if (distance < range)
 						{
-							orderedItems.insert(std::pair<float, int>(distance, m->first));
+							orderedItems.insert(std::pair<float, int>(distance, (*m)->mapIconId));
 						}
 					}
 				}
@@ -1756,14 +1755,14 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetNearbyItems(AMX *amx, cell *params)
 		{
 			for (std::vector<SharedCell>::const_iterator p = pointCells.begin(); p != pointCells.end(); ++p)
 			{
-				for (std::unordered_map<int, Item::SharedTextLabel>::const_iterator t = (*p)->textLabels.begin(); t != (*p)->textLabels.end(); ++t)
+				for (std::vector<Item::SharedTextLabel>::const_iterator t = (*p)->textLabels.get().begin(); t != (*p)->textLabels.get().end(); ++t)
 				{
-					if (worldId == -1 || t->second->worlds.find(worldId) != t->second->worlds.end())
+					if (worldId == -1 || (*t)->worlds.find(worldId) != (*t)->worlds.end())
 					{
-						float distance = static_cast<float>(boost::geometry::comparable_distance(position3d, t->second->position));
+						float distance = static_cast<float>(boost::geometry::comparable_distance(position3d, (*t)->position));
 						if (distance < range)
 						{
-							orderedItems.insert(std::pair<float, int>(distance, t->first));
+							orderedItems.insert(std::pair<float, int>(distance, (*t)->textLabelId));
 						}
 					}
 				}
@@ -1833,14 +1832,14 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetNearbyItems(AMX *amx, cell *params)
 		{
 			for (std::vector<SharedCell>::const_iterator p = pointCells.begin(); p != pointCells.end(); ++p)
 			{
-				for (std::unordered_map<int, Item::SharedActor>::const_iterator a = (*p)->actors.begin(); a != (*p)->actors.end(); ++a)
+				for (std::vector<Item::SharedActor>::const_iterator a = (*p)->actors.get().begin(); a != (*p)->actors.get().end(); ++a)
 				{
-					if (worldId == -1 || a->second->worlds.find(worldId) != a->second->worlds.end())
+					if (worldId == -1 || (*a)->worlds.find(worldId) != (*a)->worlds.end())
 					{
-						float distance = static_cast<float>(boost::geometry::comparable_distance(position3d, a->second->position));
+						float distance = static_cast<float>(boost::geometry::comparable_distance(position3d, (*a)->position));
 						if (distance < range)
 						{
-							orderedItems.insert(std::pair<float, int>(distance, a->first));
+							orderedItems.insert(std::pair<float, int>(distance, (*a)->actorId));
 						}
 					}
 				}

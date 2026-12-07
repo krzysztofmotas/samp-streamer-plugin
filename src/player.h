@@ -63,10 +63,12 @@ struct Player
 
 	Item::Bimap<Item::SharedMapIcon>::Type discoveredMapIcons;
 	Item::Bimap<Item::SharedObject>::Type discoveredObjects;
+	Item::Bimap<Item::SharedPickup>::Type discoveredPickups;
 	Item::Bimap<Item::SharedTextLabel>::Type discoveredTextLabels;
 
 	Streaming::ExistingItems existingMapIcons;
 	Streaming::ExistingItems existingObjects;
+	Streaming::ExistingItems existingPickups;
 	Streaming::ExistingItems existingTextLabels;
 
 	std::unordered_set<int> internalAreas;
@@ -124,6 +126,7 @@ struct Player
 
 	std::unordered_set<int> removedMapIcons;
 	std::unordered_set<int> removedObjects;
+	std::unordered_set<int> removedPickups;
 	std::unordered_set<int> removedTextLabels;
 
 	Identifier mapIconIdentifier;

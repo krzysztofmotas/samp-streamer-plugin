@@ -29,6 +29,7 @@ namespace Item
 		int actorId;
 		AMX *amx;
 		SharedCell cell;
+		std::size_t cellIndex;
 		float comparableStreamDistance;
 		float health;
 		bool inverseAreaChecking;
@@ -123,6 +124,7 @@ namespace Item
 
 		AMX *amx;
 		SharedCell cell;
+		std::size_t cellIndex;
 		int checkpointId;
 		float comparableStreamDistance;
 		bool inverseAreaChecking;
@@ -294,6 +296,7 @@ namespace Item
 
 		AMX *amx;
 		SharedCell cell;
+		std::size_t cellIndex;
 		float comparableStreamDistance;
 		bool inverseAreaChecking;
 		int modelId;
@@ -325,6 +328,7 @@ namespace Item
 
 		AMX *amx;
 		SharedCell cell;
+		std::size_t cellIndex;
 		float comparableStreamDistance;
 		bool inverseAreaChecking;
 		Eigen::Vector3f next;

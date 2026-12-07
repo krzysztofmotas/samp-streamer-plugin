@@ -30,112 +30,30 @@ ChunkStreamer::ChunkStreamer()
 	chunkStreamingEnabled = false;
 }
 
+bool ChunkStreamer::isChunkStreamedType(int type)
+{
+	return type == STREAMER_TYPE_OBJECT || type == STREAMER_TYPE_MAP_ICON || type == STREAMER_TYPE_3D_TEXT_LABEL;
+}
+
 std::size_t ChunkStreamer::getChunkSize(int type)
 {
-	switch (type)
-	{
-		case STREAMER_TYPE_OBJECT:
-		{
-			return chunkSize[STREAMER_TYPE_OBJECT];
-		}
-		case STREAMER_TYPE_MAP_ICON:
-		{
-			return chunkSize[STREAMER_TYPE_MAP_ICON];
-		}
-		case STREAMER_TYPE_3D_TEXT_LABEL:
-		{
-			return chunkSize[STREAMER_TYPE_3D_TEXT_LABEL];
-		}
-	}
-	return 0;
+	return isChunkStreamedType(type) ? chunkSize[type] : 0;
 }
 
 bool ChunkStreamer::setChunkSize(int type, std::size_t value)
 {
-	if (value > 0)
-	{
-		switch (type)
-		{
-			case STREAMER_TYPE_OBJECT:
-			{
-				chunkSize[STREAMER_TYPE_OBJECT] = value;
-				return true;
-			}
-			case STREAMER_TYPE_MAP_ICON:
-			{
-				chunkSize[STREAMER_TYPE_MAP_ICON] = value;
-				return true;
-			}
-			case STREAMER_TYPE_3D_TEXT_LABEL:
-			{
-				chunkSize[STREAMER_TYPE_3D_TEXT_LABEL] = value;
-				return true;
-			}
-		}
-	}
-	return false;
-}
-
-void ChunkStreamer::performPlayerChunkUpdate(Player &player, bool automatic)
-{
-	Profiler::Scope profilerScope(Profiler::SECTION_CHUNK_UPDATE);
-	if (automatic && core->getNetworkPacer()->getEnabled())
-	{
-		core->getNetworkPacer()->refill(player);
-	}
-	for (std::vector<int>::const_iterator t = core->getData()->typePriority.begin(); t != core->getData()->typePriority.end(); ++t)
-	{
-		switch (*t)
-		{
-			case STREAMER_TYPE_OBJECT:
-			{
-				if (player.processingChunks[STREAMER_TYPE_OBJECT])
-				{
-					streamObjects(player, automatic);
-				}
-				break;
-			}
-			case STREAMER_TYPE_MAP_ICON:
-			{
-				if (player.processingChunks[STREAMER_TYPE_MAP_ICON])
-				{
-					streamMapIcons(player, automatic);
-				}
-				break;
-			}
-			case STREAMER_TYPE_3D_TEXT_LABEL:
-			{
-				if (player.processingChunks[STREAMER_TYPE_3D_TEXT_LABEL])
-				{
-					streamTextLabels(player, automatic);
-				}
-				break;
-			}
-		}
-	}
-}
-
-template<typename Traits>
-bool ChunkStreamer::isItemInStreamRange(const Player &player, const typename Traits::ItemType &item, float radiusMultiplier, float &distance)
-{
-	if (item.comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
-	{
-		distance = std::numeric_limits<float>::infinity() * -1.0f;
-	}
-	else
-	{
-		distance = Traits::distance(player.position, item);
-	}
-	if (!(distance < (item.comparableStreamDistance * radiusMultiplier)))
+	if (value == 0 || !isChunkStreamedType(type))
 	{
 		return false;
 	}
-	return doesPlayerSatisfyConditions(item.players, player.playerId, item.interiors, player.interiorId, Traits::worlds(item), player.worldId, item.areas, player.internalAreas, item.inverseAreaChecking);
+	chunkSize[type] = value;
+	return true;
 }
 
 template<typename Traits>
 void ChunkStreamer::discoverItems(Player &player, const std::vector<SharedCell> &cells)
 {
+	Profiler::Scope profilerScope(Traits::discoverSection);
 	typename Item::Bimap<typename Traits::SharedItem>::Type &discoveredItems = Traits::discoveredItems(player);
 	Streaming::ExistingItems &existingItems = Traits::existingItems(player);
 	std::unordered_map<int, int> &internalItems = Traits::internalItems(player);
@@ -145,7 +63,7 @@ void ChunkStreamer::discoverItems(Player &player, const std::vector<SharedCell> 
 	existingItems.clear();
 	for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
 	{
-		const std::vector<typename Traits::SharedItem> &cellItems = Traits::cellItems(**c);
+		const std::vector<typename Traits::SharedItem> &cellItems = Traits::cellItems(**c).get();
 		for (typename std::vector<typename Traits::SharedItem>::const_iterator i = cellItems.begin(); i != cellItems.end(); ++i)
 		{
 			float distance = 0.0f;
@@ -205,430 +123,168 @@ void ChunkStreamer::discoverItems(Player &player, const std::vector<SharedCell> 
 	}
 }
 
-void ChunkStreamer::discoverMapIcons(Player &player, const std::vector<SharedCell> &cells)
+template<typename Traits>
+void ChunkStreamer::destroyItem(Player &player, std::unordered_map<int, int>::iterator internalItem)
 {
-	Profiler::Scope profilerScope(Profiler::SECTION_CHUNK_DISCOVER_MAP_ICONS);
-	discoverItems<Streaming::MapIconTraits>(player, cells);
-}
-
-void ChunkStreamer::streamMapIcons(Player &player, bool automatic)
-{
-	Profiler::Scope profilerScope(Profiler::SECTION_CHUNK_STREAM_MAP_ICONS);
-	NetworkPacer *pacer = core->getNetworkPacer();
-	if (!automatic || ++player.chunkTickCount[STREAMER_TYPE_MAP_ICON] >= player.chunkTickRate[STREAMER_TYPE_MAP_ICON])
+	const int itemId = internalItem->first;
+	Traits::destroy(player, internalItem);
+	typename std::unordered_map<int, typename Traits::SharedItem>::const_iterator item = Traits::items().find(itemId);
+	if (item != Traits::items().end() && item->second->streamCallbacks)
 	{
-		std::size_t chunkCount = 0;
-		if (!player.removedMapIcons.empty())
-		{
-			std::unordered_set<int>::iterator r = player.removedMapIcons.begin();
-			while (r != player.removedMapIcons.end())
-			{
-				if (!pacer->canSend(player, automatic) || (automatic && ++chunkCount > chunkSize[STREAMER_TYPE_MAP_ICON]))
-				{
-					break;
-				}
-				std::unordered_map<int, int>::iterator i = player.internalMapIcons.find(*r);
-				if (i != player.internalMapIcons.end())
-				{
-					ompgdk::RemovePlayerMapIcon(player.playerId, i->second);
-					pacer->consume(player, StreamCost::REMOVE_MAP_ICON_BYTES, StreamCost::MAP_ICON_WORK);
-					std::unordered_map<int, Item::SharedMapIcon>::iterator m = core->getData()->mapIcons.find(*r);
-					if (m != core->getData()->mapIcons.end())
-					{
-						if (m->second->streamCallbacks)
-						{
-							core->getStreamer()->streamOutCallbacks.push_back(std::make_tuple(STREAMER_TYPE_MAP_ICON, *r, player.playerId));
-						}
-					}
-					player.mapIconIdentifier.remove(i->second, player.internalMapIcons.size());
-					player.internalMapIcons.erase(i);
-				}
-				r = player.removedMapIcons.erase(r);
-			}
-		}
-		if (player.removedMapIcons.empty())
-		{
-			Item::Bimap<Item::SharedMapIcon>::Type::left_iterator d = player.discoveredMapIcons.left.begin();
-			while (d != player.discoveredMapIcons.left.end())
-			{
-				if (!pacer->canSend(player, automatic) || (automatic && ++chunkCount > chunkSize[STREAMER_TYPE_MAP_ICON]))
-				{
-					break;
-				}
-				std::unordered_map<int, int>::iterator i = player.internalMapIcons.find(std::get<1>(d->second)->mapIconId);
-				if (i != player.internalMapIcons.end())
-				{
-					d = player.discoveredMapIcons.left.erase(d);
-					continue;
-				}
-				if (player.internalMapIcons.size() >= player.maxVisibleMapIcons)
-				{
-					const Streaming::ExistingItem *e = player.existingMapIcons.worst();
-					if (e)
-					{
-						if (e->priority < std::get<0>(d->first) || (e->distance > STREAMER_STATIC_DISTANCE_CUTOFF && std::get<1>(d->first) < e->distance))
-						{
-							std::unordered_map<int, int>::iterator j = player.internalMapIcons.find(e->id);
-							if (j != player.internalMapIcons.end())
-							{
-								ompgdk::RemovePlayerMapIcon(player.playerId, j->second);
-								pacer->consume(player, StreamCost::REMOVE_MAP_ICON_BYTES, StreamCost::MAP_ICON_WORK);
-								std::unordered_map<int, Item::SharedMapIcon>::iterator existingItem = core->getData()->mapIcons.find(e->id);
-								if (existingItem != core->getData()->mapIcons.end() && existingItem->second->streamCallbacks)
-								{
-									core->getStreamer()->streamOutCallbacks.push_back(std::make_tuple(STREAMER_TYPE_MAP_ICON, e->id, player.playerId));
-								}
-								player.mapIconIdentifier.remove(j->second, player.internalMapIcons.size());
-								player.internalMapIcons.erase(j);
-							}
-							player.existingMapIcons.removeWorst();
-						}
-					}
-					if (player.internalMapIcons.size() >= player.maxVisibleMapIcons)
-					{
-						player.discoveredMapIcons.clear();
-						break;
-					}
-				}
-				int internalId = player.mapIconIdentifier.get();
-				ompgdk::SetPlayerMapIcon(player.playerId, internalId, std::get<1>(d->second)->position[0], std::get<1>(d->second)->position[1], std::get<1>(d->second)->position[2], std::get<1>(d->second)->type, std::get<1>(d->second)->color, std::get<1>(d->second)->style);
-				pacer->consume(player, StreamCost::SET_MAP_ICON_BYTES, StreamCost::MAP_ICON_WORK);
-				if (std::get<1>(d->second)->streamCallbacks)
-				{
-					core->getStreamer()->streamInCallbacks.push_back(std::make_tuple(STREAMER_TYPE_MAP_ICON, std::get<1>(d->second)->mapIconId, player.playerId));
-				}
-				player.internalMapIcons.insert(std::make_pair(std::get<1>(d->second)->mapIconId, internalId));
-				d = player.discoveredMapIcons.left.erase(d);
-			}
-		}
-		player.chunkTickCount[STREAMER_TYPE_MAP_ICON] = 0;
-	}
-	if (player.discoveredMapIcons.empty() && player.removedMapIcons.empty())
-	{
-		player.existingMapIcons.clear();
-		player.processingChunks.reset(STREAMER_TYPE_MAP_ICON);
+		core->getStreamer()->streamOutCallbacks.push_back(std::make_tuple(Traits::type, itemId, player.playerId));
 	}
 }
 
-void ChunkStreamer::discoverObjects(Player &player, const std::vector<SharedCell> &cells)
+template<typename Traits>
+void ChunkStreamer::streamItems(Player &player, Streaming::StreamMode mode)
 {
-	Profiler::Scope profilerScope(Profiler::SECTION_CHUNK_DISCOVER_OBJECTS);
-	discoverItems<Streaming::ObjectTraits>(player, cells);
-}
-
-void ChunkStreamer::streamObjects(Player &player, bool automatic)
-{
-	Profiler::Scope profilerScope(Profiler::SECTION_CHUNK_STREAM_OBJECTS);
+	const bool automatic = mode == Streaming::STREAM_MODE_AUTOMATIC;
+	const bool paced = mode != Streaming::STREAM_MODE_IMMEDIATE;
+	Profiler::Scope profilerScope(Traits::streamSection);
 	NetworkPacer *pacer = core->getNetworkPacer();
-	if (!automatic || ++player.chunkTickCount[STREAMER_TYPE_OBJECT] >= player.chunkTickRate[STREAMER_TYPE_OBJECT])
+	typename Item::Bimap<typename Traits::SharedItem>::Type &discoveredItems = Traits::discoveredItems(player);
+	Streaming::ExistingItems &existingItems = Traits::existingItems(player);
+	std::unordered_map<int, int> &internalItems = Traits::internalItems(player);
+	std::unordered_set<int> &removedItems = Traits::removedItems(player);
+	if (!automatic || ++player.chunkTickCount[Traits::type] >= player.chunkTickRate[Traits::type])
 	{
 		std::size_t chunkCount = 0;
-		if (!player.removedObjects.empty())
+		std::unordered_set<int>::iterator r = removedItems.begin();
+		while (r != removedItems.end())
 		{
-			std::unordered_set<int>::iterator r = player.removedObjects.begin();
-			while (r != player.removedObjects.end())
+			if (paced && (!pacer->canSend(player, automatic) || (automatic && ++chunkCount > chunkSize[Traits::type])))
 			{
-				if (!pacer->canSend(player, automatic) || (automatic && ++chunkCount > chunkSize[STREAMER_TYPE_OBJECT]))
-				{
-					break;
-				}
-				std::unordered_map<int, int>::iterator i = player.internalObjects.find(*r);
-				if (i != player.internalObjects.end())
-				{
-					ompgdk::DestroyPlayerObject(player.playerId, i->second);
-					pacer->consume(player, StreamCost::SMALL_OBJECT_RPC_BYTES, StreamCost::DESTROY_WORK);
-					std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(*r);
-					if (o != core->getData()->objects.end())
-					{
-						if (o->second->streamCallbacks)
-						{
-							core->getStreamer()->streamOutCallbacks.push_back(std::make_tuple(STREAMER_TYPE_OBJECT, *r, player.playerId));
-						}
-					}
-					player.eraseInternalObject(i);
-				}
-				r = player.removedObjects.erase(r);
+				break;
 			}
-		}
-		if (player.removedObjects.empty())
-		{
-			bool streamingCanceled = false;
-			std::size_t materialCount = 0;
-			Item::Bimap<Item::SharedObject>::Type::left_iterator d = player.discoveredObjects.left.begin();
-			while (d != player.discoveredObjects.left.end())
+			std::unordered_map<int, int>::iterator i = internalItems.find(*r);
+			if (i != internalItems.end())
 			{
-				if (!pacer->canSend(player, automatic) || (automatic && ++chunkCount > chunkSize[STREAMER_TYPE_OBJECT]))
+				destroyItem<Traits>(player, i);
+			}
+			r = removedItems.erase(r);
+		}
+		if (removedItems.empty())
+		{
+			bool visibleLimitReached = false;
+			typename Traits::StreamState state(materialChunkSize);
+			typename Item::Bimap<typename Traits::SharedItem>::Type::left_iterator d = discoveredItems.left.begin();
+			while (d != discoveredItems.left.end())
+			{
+				if (paced && (!pacer->canSend(player, automatic) || (automatic && ++chunkCount > chunkSize[Traits::type])))
 				{
 					break;
 				}
-				std::unordered_map<int, int>::iterator i = player.internalObjects.find(std::get<1>(d->second)->objectId);
-				if (i != player.internalObjects.end())
+				const typename Traits::SharedItem &item = std::get<1>(d->second);
+				if (internalItems.find(Traits::id(*item)) != internalItems.end())
 				{
-					d = player.discoveredObjects.left.erase(d);
+					d = discoveredItems.left.erase(d);
 					continue;
 				}
-				if (!automatic && pacer->getEnabled() && !pacer->isInstantStreamDistance(std::get<1>(d->first)))
+				if (Traits::deferFarItemsOnManualUpdate && mode == Streaming::STREAM_MODE_MANUAL && pacer->getEnabled() && !pacer->isInstantStreamDistance(std::get<1>(d->first)))
 				{
 					++d;
 					continue;
 				}
-				int internalBaseId = INVALID_STREAMER_ID;
-				if (std::get<1>(d->second)->attach)
+				const Streaming::StreamDecision decision = Traits::prepare(player, *item, automatic, state);
+				if (decision == Streaming::STREAM_DROP)
 				{
-					if (std::get<1>(d->second)->attach->object != INVALID_STREAMER_ID)
+					d = discoveredItems.left.erase(d);
+					continue;
+				}
+				if (decision == Streaming::STREAM_STOP)
+				{
+					break;
+				}
+				if (internalItems.size() >= Traits::evictionLimit(player))
+				{
+					const Streaming::ExistingItem *e = existingItems.worst();
+					if (e && (e->priority < std::get<0>(d->first) || (e->distance > STREAMER_STATIC_DISTANCE_CUTOFF && std::get<1>(d->first) < e->distance)))
 					{
-						std::unordered_map<int, int>::iterator j = player.internalObjects.find(std::get<1>(d->second)->attach->object);
-						if (j == player.internalObjects.end())
+						std::unordered_map<int, int>::iterator j = internalItems.find(e->id);
+						if (j != internalItems.end())
 						{
-							d = player.discoveredObjects.left.erase(d);
-							continue;
+							destroyItem<Traits>(player, j);
 						}
-						internalBaseId = j->second;
+						existingItems.removeWorst();
 					}
 				}
-				std::size_t slotCount = std::get<1>(d->second)->materials.size();
-				if (automatic && materialCount > 0 && materialCount + slotCount > materialChunkSize)
+				if (internalItems.size() >= Traits::visibleLimit(player) || !Traits::create(player, item, state))
 				{
+					visibleLimitReached = true;
 					break;
 				}
-				if (player.internalObjects.size() >= player.currentVisibleObjects)
+				if (item->streamCallbacks)
 				{
-					const Streaming::ExistingItem *e = player.existingObjects.worst();
-					if (e)
-					{
-						if (e->priority < std::get<0>(d->first) || (e->distance > STREAMER_STATIC_DISTANCE_CUTOFF && std::get<1>(d->first) < e->distance))
-						{
-							std::unordered_map<int, int>::iterator j = player.internalObjects.find(e->id);
-							if (j != player.internalObjects.end())
-							{
-								ompgdk::DestroyPlayerObject(player.playerId, j->second);
-								pacer->consume(player, StreamCost::SMALL_OBJECT_RPC_BYTES, StreamCost::DESTROY_WORK);
-								std::unordered_map<int, Item::SharedObject>::iterator existingItem = core->getData()->objects.find(e->id);
-								if (existingItem != core->getData()->objects.end() && existingItem->second->streamCallbacks)
-								{
-									core->getStreamer()->streamOutCallbacks.push_back(std::make_tuple(STREAMER_TYPE_OBJECT, e->id, player.playerId));
-								}
-								player.eraseInternalObject(j);
-							}
-							player.existingObjects.removeWorst();
-						}
-					}
+					core->getStreamer()->streamInCallbacks.push_back(std::make_tuple(Traits::type, Traits::id(*item), player.playerId));
 				}
-				if (player.internalObjects.size() >= player.maxVisibleObjects)
-				{
-					streamingCanceled = true;
-					break;
-				}
-				bool inlineMaterials = slotCount && core->getMaterialInliner()->getEnabled();
-				if (inlineMaterials)
-				{
-					core->getMaterialInliner()->begin(player.playerId);
-				}
-				int internalId = ompgdk::CreatePlayerObject(player.playerId, std::get<1>(d->second)->modelId, std::get<1>(d->second)->position[0], std::get<1>(d->second)->position[1], std::get<1>(d->second)->position[2], std::get<1>(d->second)->rotation[0], std::get<1>(d->second)->rotation[1], std::get<1>(d->second)->rotation[2], std::get<1>(d->second)->drawDistance);
-				if (internalId == INVALID_OBJECT_ID)
-				{
-					if (inlineMaterials)
-					{
-						core->getMaterialInliner()->finish();
-					}
-					streamingCanceled = true;
-					break;
-				}
-				int bytes = StreamCost::CREATE_OBJECT_BYTES;
-				float work = StreamCost::CREATE_WORK;
-				int messages = 1;
-				for (std::unordered_map<int, Item::Object::Material>::iterator m = std::get<1>(d->second)->materials.begin(); m != std::get<1>(d->second)->materials.end(); ++m)
-				{
-					if (m->second.main)
-					{
-						ompgdk::SetPlayerObjectMaterial(player.playerId, internalId, m->first, m->second.main->modelId, m->second.main->txdFileName.c_str(), m->second.main->textureName.c_str(), m->second.main->materialColor);
-						bytes += StreamCost::MATERIAL_BYTES + static_cast<int>(m->second.main->txdFileName.length() + m->second.main->textureName.length());
-						work += StreamCost::MATERIAL_WORK;
-						++messages;
-					}
-					else if (m->second.text)
-					{
-						const std::string &text = Utility::getMaterialTextForLanguage(m->second.text, player.language);
-						ompgdk::SetPlayerObjectMaterialText(player.playerId, internalId, text.c_str(), m->first, m->second.text->materialSize, m->second.text->fontFace.c_str(), m->second.text->fontSize, m->second.text->bold, m->second.text->fontColor, m->second.text->backColor, m->second.text->textAlignment);
-						bytes += StreamCost::MATERIAL_TEXT_BYTES + static_cast<int>(m->second.text->fontFace.length() + text.length());
-						work += StreamCost::MATERIAL_TEXT_WORK;
-						++messages;
-					}
-				}
-				// The inlined CreateObject only goes out here, so attach and move RPCs must come after
-				if (inlineMaterials)
-				{
-					ObjectMaterialInliner::SentRpcs sent = core->getMaterialInliner()->finish();
-					bytes = sent.bytes;
-					messages = sent.messages;
-				}
-				pacer->consume(player, bytes, work, messages);
-				if (std::get<1>(d->second)->streamCallbacks)
-				{
-					core->getStreamer()->streamInCallbacks.push_back(std::make_tuple(STREAMER_TYPE_OBJECT, std::get<0>(d->second), player.playerId));
-				}
-				if (std::get<1>(d->second)->attach)
-				{
-					if (internalBaseId != INVALID_STREAMER_ID)
-					{
-						ompgdk::AttachPlayerObjectToObject(player.playerId, internalId, internalBaseId, std::get<1>(d->second)->attach->positionOffset[0], std::get<1>(d->second)->attach->positionOffset[1], std::get<1>(d->second)->attach->positionOffset[2], std::get<1>(d->second)->attach->rotation[0], std::get<1>(d->second)->attach->rotation[1], std::get<1>(d->second)->attach->rotation[2], std::get<1>(d->second)->attach->syncRotation);
-						pacer->consume(player, StreamCost::ATTACH_OBJECT_BYTES, 0.0f);
-					}
-					else if (std::get<1>(d->second)->attach->player != INVALID_PLAYER_ID)
-					{
-						ompgdk::AttachPlayerObjectToPlayer(player.playerId, internalId, std::get<1>(d->second)->attach->player, std::get<1>(d->second)->attach->positionOffset[0], std::get<1>(d->second)->attach->positionOffset[1], std::get<1>(d->second)->attach->positionOffset[2], std::get<1>(d->second)->attach->rotation[0], std::get<1>(d->second)->attach->rotation[1], std::get<1>(d->second)->attach->rotation[2]);
-						pacer->consume(player, StreamCost::ATTACH_OBJECT_BYTES, 0.0f);
-					}
-					else if (std::get<1>(d->second)->attach->vehicle != INVALID_VEHICLE_ID)
-					{
-						ompgdk::AttachPlayerObjectToVehicle(player.playerId, internalId, std::get<1>(d->second)->attach->vehicle, std::get<1>(d->second)->attach->positionOffset[0], std::get<1>(d->second)->attach->positionOffset[1], std::get<1>(d->second)->attach->positionOffset[2], std::get<1>(d->second)->attach->rotation[0], std::get<1>(d->second)->attach->rotation[1], std::get<1>(d->second)->attach->rotation[2]);
-						pacer->consume(player, StreamCost::ATTACH_OBJECT_BYTES, 0.0f);
-					}
-				}
-				else if (std::get<1>(d->second)->move)
-				{
-					ompgdk::MovePlayerObject(player.playerId, internalId, std::get<0>(std::get<1>(d->second)->move->position)[0], std::get<0>(std::get<1>(d->second)->move->position)[1], std::get<0>(std::get<1>(d->second)->move->position)[2], std::get<1>(d->second)->move->speed, std::get<0>(std::get<1>(d->second)->move->rotation)[0], std::get<0>(std::get<1>(d->second)->move->rotation)[1], std::get<0>(std::get<1>(d->second)->move->rotation)[2]);
-					pacer->consume(player, StreamCost::MOVE_OBJECT_BYTES, 0.0f);
-				}
-				materialCount += slotCount;
-				if (std::get<1>(d->second)->noCameraCollision)
-				{
-					ompgdk::SetPlayerObjectNoCameraCol(player.playerId, internalId);
-					pacer->consume(player, StreamCost::SMALL_OBJECT_RPC_BYTES, 0.0f);
-				}
-				player.insertInternalObject(std::get<0>(d->second), internalId);
-				d = player.discoveredObjects.left.erase(d);
+				d = discoveredItems.left.erase(d);
 			}
-			if (streamingCanceled)
+			if (visibleLimitReached)
 			{
-				player.currentVisibleObjects = player.internalObjects.size();
-				player.discoveredObjects.clear();
+				Traits::onVisibleLimitReached(player);
+				discoveredItems.clear();
 			}
 		}
-		player.chunkTickCount[STREAMER_TYPE_OBJECT] = 0;
+		player.chunkTickCount[Traits::type] = 0;
 	}
-	if (player.discoveredObjects.empty() && player.removedObjects.empty())
+	if (discoveredItems.empty() && removedItems.empty())
 	{
-		player.existingObjects.clear();
-		player.processingChunks.reset(STREAMER_TYPE_OBJECT);
+		existingItems.clear();
+		player.processingChunks.reset(Traits::type);
 	}
 }
 
-void ChunkStreamer::discoverTextLabels(Player &player, const std::vector<SharedCell> &cells)
+void ChunkStreamer::performPlayerChunkUpdate(Player &player, bool automatic)
 {
-	Profiler::Scope profilerScope(Profiler::SECTION_CHUNK_DISCOVER_TEXT_LABELS);
-	discoverItems<Streaming::TextLabelTraits>(player, cells);
+	const Streaming::StreamMode mode = automatic ? Streaming::STREAM_MODE_AUTOMATIC : Streaming::STREAM_MODE_MANUAL;
+	Profiler::Scope profilerScope(Profiler::SECTION_CHUNK_UPDATE);
+	if (automatic && core->getNetworkPacer()->getEnabled())
+	{
+		core->getNetworkPacer()->refill(player);
+	}
+	for (std::vector<int>::const_iterator t = core->getData()->typePriority.begin(); t != core->getData()->typePriority.end(); ++t)
+	{
+		switch (*t)
+		{
+			case STREAMER_TYPE_OBJECT:
+			{
+				if (player.processingChunks[STREAMER_TYPE_OBJECT])
+				{
+					streamItems<Streaming::ObjectTraits>(player, mode);
+				}
+				break;
+			}
+			case STREAMER_TYPE_MAP_ICON:
+			{
+				if (player.processingChunks[STREAMER_TYPE_MAP_ICON])
+				{
+					streamItems<Streaming::MapIconTraits>(player, mode);
+				}
+				break;
+			}
+			case STREAMER_TYPE_3D_TEXT_LABEL:
+			{
+				if (player.processingChunks[STREAMER_TYPE_3D_TEXT_LABEL])
+				{
+					streamItems<Streaming::TextLabelTraits>(player, mode);
+				}
+				break;
+			}
+		}
+	}
 }
 
-void ChunkStreamer::streamTextLabels(Player &player, bool automatic)
+template<typename Traits>
+void ChunkStreamer::updateItems(Player &player, const std::vector<SharedCell> &cells, bool immediate)
 {
-	Profiler::Scope profilerScope(Profiler::SECTION_CHUNK_STREAM_TEXT_LABELS);
-	NetworkPacer *pacer = core->getNetworkPacer();
-	if (!automatic || ++player.chunkTickCount[STREAMER_TYPE_3D_TEXT_LABEL] >= player.chunkTickRate[STREAMER_TYPE_3D_TEXT_LABEL])
+	discoverItems<Traits>(player, cells);
+	if (immediate)
 	{
-		std::size_t chunkCount = 0;
-		if (!player.removedTextLabels.empty())
-		{
-			std::unordered_set<int>::iterator r = player.removedTextLabels.begin();
-			while (r != player.removedTextLabels.end())
-			{
-				if (!pacer->canSend(player, automatic) || (automatic && ++chunkCount > chunkSize[STREAMER_TYPE_3D_TEXT_LABEL]))
-				{
-					break;
-				}
-				std::unordered_map<int, int>::iterator i = player.internalTextLabels.find(*r);
-				if (i != player.internalTextLabels.end())
-				{
-					ompgdk::DeletePlayer3DTextLabel(player.playerId, i->second);
-					pacer->consume(player, StreamCost::DELETE_TEXT_LABEL_BYTES, StreamCost::DESTROY_WORK);
-					std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(*r);
-					if (t != core->getData()->textLabels.end())
-					{
-						if (t->second->streamCallbacks)
-						{
-							core->getStreamer()->streamOutCallbacks.push_back(std::make_tuple(STREAMER_TYPE_3D_TEXT_LABEL, *r, player.playerId));
-						}
-					}
-					player.internalTextLabels.erase(i);
-				}
-				r = player.removedTextLabels.erase(r);
-			}
-		}
-		if (player.removedTextLabels.empty())
-		{
-			bool streamingCanceled = false;
-			Item::Bimap<Item::SharedTextLabel>::Type::left_iterator d = player.discoveredTextLabels.left.begin();
-			while (d != player.discoveredTextLabels.left.end())
-			{
-				if (!pacer->canSend(player, automatic) || (automatic && ++chunkCount > chunkSize[STREAMER_TYPE_3D_TEXT_LABEL]))
-				{
-					break;
-				}
-				std::unordered_map<int, int>::iterator i = player.internalTextLabels.find(std::get<1>(d->second)->textLabelId);
-				if (i != player.internalTextLabels.end())
-				{
-					d = player.discoveredTextLabels.left.erase(d);
-					continue;
-				}
-				if (!automatic && pacer->getEnabled() && !pacer->isInstantStreamDistance(std::get<1>(d->first)))
-				{
-					++d;
-					continue;
-				}
-				if (player.internalTextLabels.size() >= player.currentVisibleTextLabels)
-				{
-					const Streaming::ExistingItem *e = player.existingTextLabels.worst();
-					if (e)
-					{
-						if (e->priority < std::get<0>(d->first) || (e->distance > STREAMER_STATIC_DISTANCE_CUTOFF && std::get<1>(d->first) < e->distance))
-						{
-							std::unordered_map<int, int>::iterator j = player.internalTextLabels.find(e->id);
-							if (j != player.internalTextLabels.end())
-							{
-								ompgdk::DeletePlayer3DTextLabel(player.playerId, j->second);
-								pacer->consume(player, StreamCost::DELETE_TEXT_LABEL_BYTES, StreamCost::DESTROY_WORK);
-								std::unordered_map<int, Item::SharedTextLabel>::iterator existingItem = core->getData()->textLabels.find(e->id);
-								if (existingItem != core->getData()->textLabels.end() && existingItem->second->streamCallbacks)
-								{
-									core->getStreamer()->streamOutCallbacks.push_back(std::make_tuple(STREAMER_TYPE_3D_TEXT_LABEL, e->id, player.playerId));
-								}
-								player.internalTextLabels.erase(j);
-							}
-							player.existingTextLabels.removeWorst();
-						}
-					}
-				}
-				if (player.internalTextLabels.size() >= player.maxVisibleTextLabels)
-				{
-					streamingCanceled = true;
-					break;
-				}
-				const std::string &text = Utility::getTextLabelTextForLanguage(std::get<1>(d->second), player.language);
-				int internalId = ompgdk::CreatePlayer3DTextLabel(player.playerId, text.c_str(), std::get<1>(d->second)->color, std::get<1>(d->second)->position[0], std::get<1>(d->second)->position[1], std::get<1>(d->second)->position[2], std::get<1>(d->second)->drawDistance, std::get<1>(d->second)->attach ? std::get<1>(d->second)->attach->player : INVALID_PLAYER_ID, std::get<1>(d->second)->attach ? std::get<1>(d->second)->attach->vehicle : INVALID_VEHICLE_ID, std::get<1>(d->second)->testLOS);
-				if (internalId == INVALID_TEXT_LABEL_ID)
-				{
-					streamingCanceled = true;
-					break;
-				}
-				pacer->consume(player, StreamCost::CREATE_TEXT_LABEL_BYTES + static_cast<int>(text.length()), StreamCost::CREATE_WORK);
-				if (std::get<1>(d->second)->streamCallbacks)
-				{
-					core->getStreamer()->streamInCallbacks.push_back(std::make_tuple(STREAMER_TYPE_3D_TEXT_LABEL, std::get<0>(d->second), player.playerId));
-				}
-				player.internalTextLabels.insert(std::make_pair(std::get<0>(d->second), internalId));
-				d = player.discoveredTextLabels.left.erase(d);
-			}
-			if (streamingCanceled)
-			{
-				player.currentVisibleTextLabels = player.internalTextLabels.size();
-				player.discoveredTextLabels.clear();
-			}
-		}
-		player.chunkTickCount[STREAMER_TYPE_3D_TEXT_LABEL] = 0;
-	}
-	if (player.discoveredTextLabels.empty() && player.removedTextLabels.empty())
-	{
-		player.existingTextLabels.clear();
-		player.processingChunks.reset(STREAMER_TYPE_3D_TEXT_LABEL);
+		streamItems<Traits>(player, Streaming::STREAM_MODE_IMMEDIATE);
 	}
 }
+
+template void ChunkStreamer::updateItems<Streaming::MapIconTraits>(Player &player, const std::vector<SharedCell> &cells, bool immediate);
+template void ChunkStreamer::updateItems<Streaming::ObjectTraits>(Player &player, const std::vector<SharedCell> &cells, bool immediate);
+template void ChunkStreamer::updateItems<Streaming::PickupTraits>(Player &player, const std::vector<SharedCell> &cells, bool immediate);
+template void ChunkStreamer::updateItems<Streaming::TextLabelTraits>(Player &player, const std::vector<SharedCell> &cells, bool immediate);

@@ -21,6 +21,7 @@
 #include "item.h"
 #include "player.h"
 #include "utility.h"
+#include "streaming/attached-items.h"
 #include "streaming/attachment-cache.h"
 
 class Streamer
@@ -56,9 +57,9 @@ public:
 	void processActiveItems();
 
 	std::unordered_set<Item::SharedArea> attachedAreas;
-	std::unordered_set<Item::SharedObject> attachedObjects;
+	Streaming::AttachedItems<Item::Object> attachedObjects;
 	Streaming::AttachmentCache attachmentCache;
-	std::unordered_set<Item::SharedTextLabel> attachedTextLabels;
+	Streaming::AttachedItems<Item::TextLabel> attachedTextLabels;
 	std::unordered_set<Item::SharedObject> movingObjects;
 
 	std::vector<std::tuple<int, int, int> > streamInCallbacks;
@@ -74,14 +75,9 @@ private:
 	void streamActors();
 
 	void processAreas(Player &player, const std::vector<SharedCell> &cells);
-	void processCheckpoints(Player &player, const std::vector<SharedCell> &cells);
-	void processRaceCheckpoints(Player &player, const std::vector<SharedCell> &cells);
-	void processMapIcons(Player &player, const std::vector<SharedCell> &cells);
-	void processObjects(Player &player, const std::vector<SharedCell> &cells);
 
-	void processPickups(Player &player, const std::vector<SharedCell> &cells);
-	
-	void processTextLabels(Player &player, const std::vector<SharedCell> &cells);
+	template<typename Traits>
+	void processSingleVisibleItem(Player &player, const std::vector<SharedCell> &cells);
 
 	void processMovingObjects();
 	void processAttachedAreas();
@@ -101,6 +97,24 @@ private:
 
 	std::vector<int> objectMoveCallbacks;
 protected:
+	template<typename Traits>
+	inline bool isItemInStreamRange(const Player &player, const typename Traits::ItemType &item, float radiusMultiplier, float &distance)
+	{
+		if (item.comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
+		{
+			distance = std::numeric_limits<float>::infinity() * -1.0f;
+		}
+		else
+		{
+			distance = Traits::distance(player.position, item);
+		}
+		if (!(distance < (item.comparableStreamDistance * radiusMultiplier)))
+		{
+			return false;
+		}
+		return doesPlayerSatisfyConditions(item.players, player.playerId, item.interiors, player.interiorId, Traits::worlds(item), player.worldId, item.areas, player.internalAreas, item.inverseAreaChecking);
+	}
+
 	template<std::size_t N, typename T>
 	inline bool doesPlayerSatisfyConditions(const std::bitset<N> &a, const T &b, const std::unordered_set<T> &c, const T &d, const std::unordered_set<T> &e, const T &f)
 	{

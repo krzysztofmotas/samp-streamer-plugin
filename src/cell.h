@@ -29,18 +29,15 @@ public:
 	CellId cellId;
 	int references;
 
-	std::unordered_map<int, Item::SharedActor> actors;
 	std::unordered_map<int, Item::SharedArea> areas;
-	std::unordered_map<int, Item::SharedCheckpoint> checkpoints;
-	std::unordered_map<int, Item::SharedMapIcon> mapIcons;
-	std::unordered_map<int, Item::SharedObject> objects;
-	std::unordered_map<int, Item::SharedPickup> pickups;
-	std::unordered_map<int, Item::SharedRaceCheckpoint> raceCheckpoints;
-	std::unordered_map<int, Item::SharedTextLabel> textLabels;
 
-	Streaming::CellItemList<Item::MapIcon> mapIconList;
-	Streaming::CellItemList<Item::Object> objectList;
-	Streaming::CellItemList<Item::TextLabel> textLabelList;
+	Streaming::CellItemList<Item::Actor> actors;
+	Streaming::CellItemList<Item::Checkpoint> checkpoints;
+	Streaming::CellItemList<Item::MapIcon> mapIcons;
+	Streaming::CellItemList<Item::Object> objects;
+	Streaming::CellItemList<Item::Pickup> pickups;
+	Streaming::CellItemList<Item::RaceCheckpoint> raceCheckpoints;
+	Streaming::CellItemList<Item::TextLabel> textLabels;
 };
 
 #endif

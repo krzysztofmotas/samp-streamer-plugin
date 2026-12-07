@@ -20,12 +20,12 @@ namespace Streaming
 			items.push_back(item);
 		}
 
-		void remove(const std::shared_ptr<T> &item)
+		bool remove(const std::shared_ptr<T> &item)
 		{
 			const std::size_t index = item->cellIndex;
 			if (index >= items.size() || items[index] != item)
 			{
-				return;
+				return false;
 			}
 			if (index != items.size() - 1)
 			{
@@ -34,6 +34,12 @@ namespace Streaming
 			}
 			items.pop_back();
 			item->cellIndex = INVALID_CELL_INDEX;
+			return true;
+		}
+
+		inline bool empty() const
+		{
+			return items.empty();
 		}
 
 		inline const std::vector<std::shared_ptr<T> > &get() const

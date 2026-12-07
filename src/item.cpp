@@ -30,16 +30,16 @@ Identifier Item::Actor::identifier;
 
 Item::Area::Area() : references(0) {}
 Item::Area::Attach::Attach() : references(0) {}
-Item::Checkpoint::Checkpoint() : references(0) {}
+Item::Checkpoint::Checkpoint() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0) {}
 Item::MapIcon::MapIcon() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0) {}
 Item::Object::Object() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0), unreliableUpdates(false) {}
 Item::Object::Attach::Attach() : references(0) {}
 Item::Object::Material::Main::Main() : references(0) {}
 Item::Object::Material::Text::Text() : references(0) {}
 Item::Object::Move::Move() : references(0) {}
-Item::Pickup::Pickup() : references(0) {}
-Item::RaceCheckpoint::RaceCheckpoint() : references(0) {}
+Item::Pickup::Pickup() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0) {}
+Item::RaceCheckpoint::RaceCheckpoint() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0) {}
 Item::TextLabel::TextLabel() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0) {}
 Item::TextLabel::Attach::Attach() : references(0) {}
-Item::Actor::Actor() : references(0) {}
+Item::Actor::Actor() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0) {}
 Item::Actor::Anim::Anim() : references(0) {}
