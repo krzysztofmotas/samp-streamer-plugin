@@ -257,14 +257,7 @@ cell AMX_NATIVE_CALL Natives::SetDynamicActorPos(AMX *amx, cell *params)
 		{
 			core->getGrid()->removeActor(a->second, true);
 		}
-		for (std::unordered_set<int>::const_iterator w = a->second->worlds.begin(); w != a->second->worlds.end(); ++w)
-		{
-			std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(a->first, *w));
-			if (i != core->getData()->internalActors.end())
-			{
-				ompgdk::SetActorPos(i->second, a->second->position[0], a->second->position[1], a->second->position[2]);
-			}
-		}
+		Utility::sendInternalActorsPosition(*a->second);
 		return 1;
 	}
 	return 0;
@@ -291,14 +284,7 @@ cell AMX_NATIVE_CALL Natives::SetDynamicActorHealth(AMX *amx, cell *params)
 	{
 		a->second->health = amx_ctof(params[2]);
 
-		for (std::unordered_set<int>::const_iterator w = a->second->worlds.begin(); w != a->second->worlds.end(); ++w)
-		{
-			std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(a->first, *w));
-			if (i != core->getData()->internalActors.end())
-			{
-				ompgdk::SetActorHealth(i->second, a->second->health);
-			}
-		}
+		Utility::sendInternalActorsHealth(*a->second);
 		return 1;
 	}
 	return 0;

@@ -126,22 +126,7 @@ cell AMX_NATIVE_CALL Natives::SetDynamicObjectRot(AMX *amx, cell *params)
 	if (o != core->getData()->objects.end())
 	{
 		o->second->rotation = Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4]));
-		for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-		{
-			std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->first);
-			if (i != p->second.internalObjects.end())
-			{
-				if (o->second->unreliableUpdates)
-				{
-					core->getUnreliableUpdates()->begin(p->first);
-				}
-				ompgdk::SetPlayerObjectRot(p->first, i->second, o->second->rotation[0], o->second->rotation[1], o->second->rotation[2]);
-				if (o->second->unreliableUpdates)
-				{
-					core->getUnreliableUpdates()->finish(p->second, o->first, true);
-				}
-			}
-		}
+		Utility::sendObjectRotation(*o->second);
 		if (o->second->move)
 		{
 			if ((std::get<0>(o->second->move->rotation).maxCoeff() + 1000.0f) > std::numeric_limits<float>::epsilon())

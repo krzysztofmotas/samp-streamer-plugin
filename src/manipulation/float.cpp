@@ -833,7 +833,7 @@ int Manipulation::getFloatData(AMX *amx, cell *params)
 int Manipulation::setFloatData(AMX *amx, cell *params)
 {
 	int error = -1;
-	bool reassign = false, update = false;
+	bool reassign = false, update = false, sendPosition = false, sendRotation = false;
 	switch (static_cast<int>(params[1]))
 	{
 		case STREAMER_TYPE_OBJECT:
@@ -917,19 +917,40 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 					case RX:
 					{
 						o->second->rotation[0] = amx_ctof(params[4]);
-						update = true;
+						if (o->second->attach || o->second->move)
+						{
+							update = true;
+						}
+						else
+						{
+							sendRotation = true;
+						}
 						break;
 					}
 					case RY:
 					{
 						o->second->rotation[1] = amx_ctof(params[4]);
-						update = true;
+						if (o->second->attach || o->second->move)
+						{
+							update = true;
+						}
+						else
+						{
+							sendRotation = true;
+						}
 						break;
 					}
 					case RZ:
 					{
 						o->second->rotation[2] = amx_ctof(params[4]);
-						update = true;
+						if (o->second->attach || o->second->move)
+						{
+							update = true;
+						}
+						else
+						{
+							sendRotation = true;
+						}
 						break;
 					}
 					case StreamDistance:
@@ -950,7 +971,14 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 						{
 							reassign = true;
 						}
-						update = true;
+						if (o->second->attach)
+						{
+							update = true;
+						}
+						else
+						{
+							sendPosition = true;
+						}
 						break;
 					}
 					case Y:
@@ -965,7 +993,14 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 						{
 							reassign = true;
 						}
-						update = true;
+						if (o->second->attach)
+						{
+							update = true;
+						}
+						else
+						{
+							sendPosition = true;
+						}
 						break;
 					}
 					case Z:
@@ -976,7 +1011,14 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 							return 0;
 						}
 						o->second->position[2] = amx_ctof(params[4]);
-						update = true;
+						if (o->second->attach)
+						{
+							update = true;
+						}
+						else
+						{
+							sendPosition = true;
+						}
 						break;
 					}
 					default:
@@ -993,7 +1035,15 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 				{
 					Streaming::recreateForViewers<Streaming::ObjectTraits>(o->second);
 				}
-				if (reassign || update)
+				else if (sendPosition)
+				{
+					Utility::sendObjectPosition(*o->second);
+				}
+				else if (sendRotation)
+				{
+					Utility::sendObjectRotation(*o->second);
+				}
+				if (reassign || update || sendPosition || sendRotation)
 				{
 					return 1;
 				}
@@ -1395,6 +1445,7 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 						if (a->second->attach)
 						{
 							a->second->attach->positionOffset[0] = amx_ctof(params[4]);
+							return 1;
 						}
 						break;
 					}
@@ -1403,6 +1454,7 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 						if (a->second->attach)
 						{
 							a->second->attach->positionOffset[1] = amx_ctof(params[4]);
+							return 1;
 						}
 						break;
 					}
@@ -1411,6 +1463,7 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 						if (a->second->attach)
 						{
 							a->second->attach->positionOffset[2] = amx_ctof(params[4]);
+							return 1;
 						}
 						break;
 					}
@@ -1465,7 +1518,7 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 							case STREAMER_AREA_TYPE_POLYGON:
 							{
 								a->second->height[1] = amx_ctof(params[4]);
-								return 0;
+								return 1;
 							}
 						}
 						return 0;
@@ -1642,8 +1695,8 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 					case Health:
 					{
 						a->second->health = amx_ctof(params[4]);
-						update = true;
-						break;
+						Utility::sendInternalActorsHealth(*a->second);
+						return 1;
 					}
 					case StreamDistance:
 					{
@@ -1660,27 +1713,27 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 					case X:
 					{
 						a->second->position[0] = amx_ctof(params[4]);
+						sendPosition = true;
 						if (a->second->cell)
 						{
 							reassign = true;
 						}
-						update = true;
 						break;
 					}
 					case Y:
 					{
 						a->second->position[1] = amx_ctof(params[4]);
+						sendPosition = true;
 						if (a->second->cell)
 						{
 							reassign = true;
 						}
-						update = true;
 						break;
 					}
 					case Z:
 					{
 						a->second->position[2] = amx_ctof(params[4]);
-						update = true;
+						sendPosition = true;
 						break;
 					}
 					default:
@@ -1697,7 +1750,11 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 				{
 					Utility::recreateInternalActors(*a->second);
 				}
-				if (reassign || update)
+				else if (sendPosition)
+				{
+					Utility::sendInternalActorsPosition(*a->second);
+				}
+				if (reassign || update || sendPosition)
 				{
 					return 1;
 				}

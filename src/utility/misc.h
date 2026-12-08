@@ -33,6 +33,10 @@ namespace Utility
 	bool isPlanarArea(int type);
 	Eigen::Vector3f getAreaCentre(const Item::Area &area, const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &position);
 	void setObjectPosition(const Item::SharedObject &object, const Eigen::Vector3f &position);
+	void sendObjectPosition(const Item::Object &object);
+	void sendObjectRotation(const Item::Object &object);
+	void sendInternalActorsPosition(const Item::Actor &actor);
+	void sendInternalActorsHealth(const Item::Actor &actor);
 	void recreateInternalActors(const Item::Actor &actor);
 	std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator destroyRaceCheckpoint(std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r);
 	std::unordered_map<int, Item::SharedTextLabel>::iterator destroyTextLabel(std::unordered_map<int, Item::SharedTextLabel>::iterator t);

@@ -211,26 +211,77 @@ Eigen::Vector3f Utility::getAreaCentre(const Item::Area &area, const std::varian
 	return Eigen::Vector3f::Zero();
 }
 
+template<typename F>
+static void sendToObjectViewers(const Item::Object &object, bool rotation, F send)
+{
+	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
+	{
+		std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(object.objectId);
+		if (i != p->second.internalObjects.end())
+		{
+			if (object.unreliableUpdates)
+			{
+				core->getUnreliableUpdates()->begin(p->first);
+			}
+			send(p->first, i->second);
+			if (object.unreliableUpdates)
+			{
+				core->getUnreliableUpdates()->finish(p->second, object.objectId, rotation);
+			}
+		}
+	}
+}
+
+void Utility::sendObjectPosition(const Item::Object &object)
+{
+	sendToObjectViewers(object, false, [&](int playerId, int internalId)
+	{
+		ompgdk::SetPlayerObjectPos(playerId, internalId, object.position[0], object.position[1], object.position[2]);
+	});
+}
+
+void Utility::sendObjectRotation(const Item::Object &object)
+{
+	sendToObjectViewers(object, true, [&](int playerId, int internalId)
+	{
+		ompgdk::SetPlayerObjectRot(playerId, internalId, object.rotation[0], object.rotation[1], object.rotation[2]);
+	});
+}
+
+template<typename F>
+static void forEachInternalActor(const Item::Actor &actor, F callback)
+{
+	for (std::unordered_set<int>::const_iterator w = actor.worlds.begin(); w != actor.worlds.end(); ++w)
+	{
+		std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(actor.actorId, *w));
+		if (i != core->getData()->internalActors.end())
+		{
+			callback(i->second);
+		}
+	}
+}
+
+void Utility::sendInternalActorsPosition(const Item::Actor &actor)
+{
+	forEachInternalActor(actor, [&](int internalId)
+	{
+		ompgdk::SetActorPos(internalId, actor.position[0], actor.position[1], actor.position[2]);
+	});
+}
+
+void Utility::sendInternalActorsHealth(const Item::Actor &actor)
+{
+	forEachInternalActor(actor, [&](int internalId)
+	{
+		ompgdk::SetActorHealth(internalId, actor.health);
+	});
+}
+
 void Utility::setObjectPosition(const Item::SharedObject &object, const Eigen::Vector3f &position)
 {
 	const Eigen::Vector3f previousPosition = object->position;
 	object->position = position;
-	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-	{
-		std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(object->objectId);
-		if (i != p->second.internalObjects.end())
-		{
-			if (object->unreliableUpdates)
-			{
-				core->getUnreliableUpdates()->begin(p->first);
-			}
-			ompgdk::SetPlayerObjectPos(p->first, i->second, object->position[0], object->position[1], object->position[2]);
-			if (object->unreliableUpdates)
-			{
-				core->getUnreliableUpdates()->finish(p->second, object->objectId, false);
-			}
-		}
-	}
+	sendObjectPosition(*object);
 	if (previousPosition[0] != object->position[0] || previousPosition[1] != object->position[1])
 	{
 		if (object->cell)
