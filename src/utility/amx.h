@@ -24,6 +24,28 @@
 
 namespace Utility
 {
+	enum PublicCallback
+	{
+		PUBLIC_ON_DYNAMIC_OBJECT_MOVED,
+		PUBLIC_ON_PLAYER_EDIT_DYNAMIC_OBJECT,
+		PUBLIC_ON_PLAYER_SELECT_DYNAMIC_OBJECT,
+		PUBLIC_ON_PLAYER_SHOOT_DYNAMIC_OBJECT,
+		PUBLIC_ON_PLAYER_PICK_UP_DYNAMIC_PICKUP,
+		PUBLIC_ON_PLAYER_ENTER_DYNAMIC_CP,
+		PUBLIC_ON_PLAYER_LEAVE_DYNAMIC_CP,
+		PUBLIC_ON_PLAYER_ENTER_DYNAMIC_RACE_CP,
+		PUBLIC_ON_PLAYER_LEAVE_DYNAMIC_RACE_CP,
+		PUBLIC_ON_PLAYER_ENTER_DYNAMIC_AREA,
+		PUBLIC_ON_PLAYER_LEAVE_DYNAMIC_AREA,
+		PUBLIC_ON_PLAYER_GIVE_DAMAGE_DYNAMIC_ACTOR,
+		PUBLIC_ON_DYNAMIC_ACTOR_STREAM_IN,
+		PUBLIC_ON_DYNAMIC_ACTOR_STREAM_OUT,
+		PUBLIC_STREAMER_ON_ITEM_STREAM_IN,
+		PUBLIC_STREAMER_ON_ITEM_STREAM_OUT,
+		PUBLIC_STREAMER_ON_PLUGIN_ERROR,
+		PUBLIC_CALLBACK_COUNT
+	};
+
 	cell AMX_NATIVE_CALL hookedNative(AMX *amx, cell *params);
 
 	int checkInterfaceAndRegisterNatives(AMX *amx, AMX_NATIVE_INFO *amxNativeList);
@@ -31,6 +53,9 @@ namespace Utility
 	void executeFinalAreaCallbacks(int areaid);
 	void executeFinalAreaCallbacksForAllAreas(AMX *amx, bool ignoreInterface);
 	void logError(const char *format, ...);
+
+	bool findPublic(AMX *amx, PublicCallback callback, int &index);
+	void forgetPublics(AMX *amx);
 
 	template<typename T>
 	bool convertArrayToContainer(AMX *amx, cell input, cell size, std::vector<T> &container)

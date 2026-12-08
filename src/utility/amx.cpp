@@ -16,10 +16,66 @@
 
 #include "../main.h"
 #include <stdarg.h>
+#include <array>
+#include <unordered_map>
 #include "amx.h"
 #include "../core.h"
 
 using namespace Utility;
+
+static const char *const publicCallbackNames[PUBLIC_CALLBACK_COUNT] =
+{
+	"OnDynamicObjectMoved",
+	"OnPlayerEditDynamicObject",
+	"OnPlayerSelectDynamicObject",
+	"OnPlayerShootDynamicObject",
+	"OnPlayerPickUpDynamicPickup",
+	"OnPlayerEnterDynamicCP",
+	"OnPlayerLeaveDynamicCP",
+	"OnPlayerEnterDynamicRaceCP",
+	"OnPlayerLeaveDynamicRaceCP",
+	"OnPlayerEnterDynamicArea",
+	"OnPlayerLeaveDynamicArea",
+	"OnPlayerGiveDamageDynamicActor",
+	"OnDynamicActorStreamIn",
+	"OnDynamicActorStreamOut",
+	"Streamer_OnItemStreamIn",
+	"Streamer_OnItemStreamOut",
+	"Streamer_OnPluginError",
+};
+
+static const int UNKNOWN_PUBLIC_INDEX = -2;
+static const int MISSING_PUBLIC_INDEX = -1;
+
+static std::unordered_map<AMX*, std::array<int, PUBLIC_CALLBACK_COUNT> > publicIndexes;
+
+bool Utility::findPublic(AMX *amx, PublicCallback callback, int &index)
+{
+	std::unordered_map<AMX*, std::array<int, PUBLIC_CALLBACK_COUNT> >::iterator p = publicIndexes.find(amx);
+	if (p == publicIndexes.end())
+	{
+		std::array<int, PUBLIC_CALLBACK_COUNT> indexes;
+		indexes.fill(UNKNOWN_PUBLIC_INDEX);
+		p = publicIndexes.insert(std::make_pair(amx, indexes)).first;
+	}
+	int &cachedIndex = p->second[callback];
+	if (cachedIndex == UNKNOWN_PUBLIC_INDEX)
+	{
+		int foundIndex = 0;
+		cachedIndex = amx_FindPublic(amx, publicCallbackNames[callback], &foundIndex) ? MISSING_PUBLIC_INDEX : foundIndex;
+	}
+	if (cachedIndex == MISSING_PUBLIC_INDEX)
+	{
+		return false;
+	}
+	index = cachedIndex;
+	return true;
+}
+
+void Utility::forgetPublics(AMX *amx)
+{
+	publicIndexes.erase(amx);
+}
 
 cell AMX_NATIVE_CALL Utility::hookedNative(AMX *amx, cell *params)
 {
@@ -208,7 +264,7 @@ void Utility::executeFinalAreaCallbacks(int areaid)
 		for (std::set<AMX*>::iterator amx = core->getData()->interfaces.begin(); amx != core->getData()->interfaces.end(); ++amx)
 		{
 			int amxIndex = 0;
-			if (!amx_FindPublic(*amx, "OnPlayerLeaveDynamicArea", &amxIndex))
+			if (Utility::findPublic(*amx, Utility::PUBLIC_ON_PLAYER_LEAVE_DYNAMIC_AREA, amxIndex))
 			{
 				amx_Push(*amx, static_cast<cell>(std::get<0>(*c)));
 				amx_Push(*amx, static_cast<cell>(std::get<1>(*c)));
@@ -240,7 +296,7 @@ void Utility::executeFinalAreaCallbacksForAllAreas(AMX *amx, bool ignoreInterfac
 		for (std::set<AMX*>::iterator a = core->getData()->interfaces.begin(); a != core->getData()->interfaces.end(); ++a)
 		{
 			int amxIndex = 0;
-			if (!amx_FindPublic(*a, "OnPlayerLeaveDynamicArea", &amxIndex))
+			if (Utility::findPublic(*a, Utility::PUBLIC_ON_PLAYER_LEAVE_DYNAMIC_AREA, amxIndex))
 			{
 				amx_Push(*a, static_cast<cell>(std::get<0>(*c)));
 				amx_Push(*a, static_cast<cell>(std::get<1>(*c)));
@@ -264,7 +320,7 @@ void Utility::logError(const char *format, ...)
 		{
 			cell amxAddress = 0;
 			int amxIndex = 0;
-			if (!amx_FindPublic(*a, "Streamer_OnPluginError", &amxIndex))
+			if (Utility::findPublic(*a, Utility::PUBLIC_STREAMER_ON_PLUGIN_ERROR, amxIndex))
 			{
 				amx_PushString(*a, &amxAddress, NULL, buffer, 0, 0);
 				amx_Exec(*a, NULL, amxIndex);

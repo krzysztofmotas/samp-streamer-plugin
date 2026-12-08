@@ -352,6 +352,7 @@ class OmpStreamerComponent final : public IComponent, public CoreEventHandler, p
 
 	void onAmxLoad(IPawnScript& script) override
 	{
+		Utility::forgetPublics(script.GetAMX());
 		core->getData()->interfaces.insert(script.GetAMX());
 		core->getData()->amxUnloadDestroyItems.insert(script.GetAMX());
 		Utility::checkInterfaceAndRegisterNatives(script.GetAMX(), natives);
@@ -365,6 +366,7 @@ class OmpStreamerComponent final : public IComponent, public CoreEventHandler, p
 			Utility::destroyAllItemsInInterface(script.GetAMX());
 			core->getData()->amxUnloadDestroyItems.erase(script.GetAMX());
 		}
+		Utility::forgetPublics(script.GetAMX());
 	};
 
 	void onFree(IComponent* component) override

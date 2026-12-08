@@ -61,7 +61,7 @@ class PlayerEvents :
 				{
 					int amxIndex = 0;
 					cell amxRetVal = 0;
-					if (!amx_FindPublic(*a, "OnPlayerShootDynamicObject", &amxIndex))
+					if (Utility::findPublic(*a, Utility::PUBLIC_ON_PLAYER_SHOOT_DYNAMIC_OBJECT, amxIndex))
 					{
 						amx_Push(*a, amx_ftoc(bulletData.offset.z));
 						amx_Push(*a, amx_ftoc(bulletData.offset.y));
@@ -97,7 +97,7 @@ class ActorEvents : public ActorEventHandler, public Singleton<ActorEvents>
 				{
 					int amxIndex = 0;
 					cell amxRetVal = 0;
-					if (!amx_FindPublic(*a, "OnPlayerGiveDamageDynamicActor", &amxIndex))
+					if (Utility::findPublic(*a, Utility::PUBLIC_ON_PLAYER_GIVE_DAMAGE_DYNAMIC_ACTOR, amxIndex))
 					{
 						amx_Push(*a, static_cast<cell>(part));
 						amx_Push(*a, static_cast<cell>(weapon));
@@ -127,7 +127,7 @@ class ActorEvents : public ActorEventHandler, public Singleton<ActorEvents>
 				for (std::set<AMX*>::iterator a = core->getData()->interfaces.begin(); a != core->getData()->interfaces.end(); ++a)
 				{
 					int amxIndex = 0;
-					if (!amx_FindPublic(*a, "OnDynamicActorStreamIn", &amxIndex))
+					if (Utility::findPublic(*a, Utility::PUBLIC_ON_DYNAMIC_ACTOR_STREAM_IN, amxIndex))
 					{
 						amx_Push(*a, static_cast<cell>(forplayerid));
 						amx_Push(*a, static_cast<cell>(dynActorId));
@@ -151,7 +151,7 @@ class ActorEvents : public ActorEventHandler, public Singleton<ActorEvents>
 				for (std::set<AMX*>::iterator a = core->getData()->interfaces.begin(); a != core->getData()->interfaces.end(); ++a)
 				{
 					int amxIndex = 0;
-					if (!amx_FindPublic(*a, "OnDynamicActorStreamOut", &amxIndex))
+					if (Utility::findPublic(*a, Utility::PUBLIC_ON_DYNAMIC_ACTOR_STREAM_OUT, amxIndex))
 					{
 						amx_Push(*a, static_cast<cell>(forplayerid));
 						amx_Push(*a, static_cast<cell>(dynActorId));
@@ -179,7 +179,7 @@ class CheckpointEvents : public PlayerCheckpointEventHandler, public Singleton<C
 				for (std::set<AMX*>::iterator a = core->getData()->interfaces.begin(); a != core->getData()->interfaces.end(); ++a)
 				{
 					int amxIndex = 0;
-					if (!amx_FindPublic(*a, "OnPlayerEnterDynamicCP", &amxIndex))
+					if (Utility::findPublic(*a, Utility::PUBLIC_ON_PLAYER_ENTER_DYNAMIC_CP, amxIndex))
 					{
 						amx_Push(*a, static_cast<cell>(checkpointid));
 						amx_Push(*a, static_cast<cell>(playerid));
@@ -203,7 +203,7 @@ class CheckpointEvents : public PlayerCheckpointEventHandler, public Singleton<C
 				for (std::set<AMX*>::iterator a = core->getData()->interfaces.begin(); a != core->getData()->interfaces.end(); ++a)
 				{
 					int amxIndex = 0;
-					if (!amx_FindPublic(*a, "OnPlayerLeaveDynamicCP", &amxIndex))
+					if (Utility::findPublic(*a, Utility::PUBLIC_ON_PLAYER_LEAVE_DYNAMIC_CP, amxIndex))
 					{
 						amx_Push(*a, static_cast<cell>(checkpointid));
 						amx_Push(*a, static_cast<cell>(playerid));
@@ -227,7 +227,7 @@ class CheckpointEvents : public PlayerCheckpointEventHandler, public Singleton<C
 				for (std::set<AMX*>::iterator a = core->getData()->interfaces.begin(); a != core->getData()->interfaces.end(); ++a)
 				{
 					int amxIndex = 0;
-					if (!amx_FindPublic(*a, "OnPlayerEnterDynamicRaceCP", &amxIndex))
+					if (Utility::findPublic(*a, Utility::PUBLIC_ON_PLAYER_ENTER_DYNAMIC_RACE_CP, amxIndex))
 					{
 						amx_Push(*a, static_cast<cell>(checkpointid));
 						amx_Push(*a, static_cast<cell>(playerid));
@@ -251,7 +251,7 @@ class CheckpointEvents : public PlayerCheckpointEventHandler, public Singleton<C
 				for (std::set<AMX*>::iterator a = core->getData()->interfaces.begin(); a != core->getData()->interfaces.end(); ++a)
 				{
 					int amxIndex = 0;
-					if (!amx_FindPublic(*a, "OnPlayerLeaveDynamicRaceCP", &amxIndex))
+					if (Utility::findPublic(*a, Utility::PUBLIC_ON_PLAYER_LEAVE_DYNAMIC_RACE_CP, amxIndex))
 					{
 						amx_Push(*a, static_cast<cell>(checkpointid));
 						amx_Push(*a, static_cast<cell>(playerid));
@@ -291,7 +291,7 @@ class PickupEvents : public PickupEventHandler, public Singleton<PickupEvents>
 		for (std::set<AMX*>::iterator a = core->getData()->interfaces.begin(); a != core->getData()->interfaces.end(); ++a)
 		{
 			int amxIndex = 0;
-			if (!amx_FindPublic(*a, "OnPlayerPickUpDynamicPickup", &amxIndex))
+			if (Utility::findPublic(*a, Utility::PUBLIC_ON_PLAYER_PICK_UP_DYNAMIC_PICKUP, amxIndex))
 			{
 				amx_Push(*a, static_cast<cell>(dynPickupId));
 				amx_Push(*a, static_cast<cell>(playerid));
@@ -330,7 +330,7 @@ class ObjectEvents : public ObjectEventHandler, public Singleton<ObjectEvents>
 				{
 					int amxIndex = 0;
 					cell amxRetVal = 0;
-					if (!amx_FindPublic(*a, "OnPlayerEditDynamicObject", &amxIndex))
+					if (Utility::findPublic(*a, Utility::PUBLIC_ON_PLAYER_EDIT_DYNAMIC_OBJECT, amxIndex))
 					{
 						amx_Push(*a, amx_ftoc(rotation.z));
 						amx_Push(*a, amx_ftoc(rotation.y));
@@ -368,7 +368,7 @@ class ObjectEvents : public ObjectEventHandler, public Singleton<ObjectEvents>
 				{
 					int amxIndex = 0;
 					cell amxRetVal = 0;
-					if (!amx_FindPublic(*a, "OnPlayerSelectDynamicObject", &amxIndex))
+					if (Utility::findPublic(*a, Utility::PUBLIC_ON_PLAYER_SELECT_DYNAMIC_OBJECT, amxIndex))
 					{
 						amx_Push(*a, amx_ftoc(position.z));
 						amx_Push(*a, amx_ftoc(position.y));

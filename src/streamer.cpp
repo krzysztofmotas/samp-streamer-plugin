@@ -371,7 +371,7 @@ static bool doesStreamedItemExist(int type, int id)
 	return true;
 }
 
-static void executeAreaCallbacks(std::multimap<int, std::tuple<int, int> > &pendingCallbacks, const char *publicName)
+static void executeAreaCallbacks(std::multimap<int, std::tuple<int, int> > &pendingCallbacks, Utility::PublicCallback callback)
 {
 	if (pendingCallbacks.empty())
 	{
@@ -388,7 +388,7 @@ static void executeAreaCallbacks(std::multimap<int, std::tuple<int, int> > &pend
 		for (std::set<AMX*>::iterator i = core->getData()->interfaces.begin(); i != core->getData()->interfaces.end(); ++i)
 		{
 			int amxIndex = 0;
-			if (!amx_FindPublic(*i, publicName, &amxIndex))
+			if (Utility::findPublic(*i, callback, amxIndex))
 			{
 				amx_Push(*i, static_cast<cell>(std::get<0>(c->second)));
 				amx_Push(*i, static_cast<cell>(std::get<1>(c->second)));
@@ -398,7 +398,7 @@ static void executeAreaCallbacks(std::multimap<int, std::tuple<int, int> > &pend
 	}
 }
 
-static void executeStreamCallbacks(std::vector<std::tuple<int, int, int> > &pendingCallbacks, const char *publicName)
+static void executeStreamCallbacks(std::vector<std::tuple<int, int, int> > &pendingCallbacks, Utility::PublicCallback callback)
 {
 	if (pendingCallbacks.empty())
 	{
@@ -415,7 +415,7 @@ static void executeStreamCallbacks(std::vector<std::tuple<int, int, int> > &pend
 		for (std::set<AMX*>::iterator i = core->getData()->interfaces.begin(); i != core->getData()->interfaces.end(); ++i)
 		{
 			int amxIndex = 0;
-			if (!amx_FindPublic(*i, publicName, &amxIndex))
+			if (Utility::findPublic(*i, callback, amxIndex))
 			{
 				amx_Push(*i, static_cast<cell>(std::get<2>(*c)));
 				amx_Push(*i, static_cast<cell>(std::get<1>(*c)));
@@ -429,8 +429,8 @@ static void executeStreamCallbacks(std::vector<std::tuple<int, int, int> > &pend
 void Streamer::executeCallbacks()
 {
 	Profiler::Scope profilerScope(Profiler::SECTION_CALLBACKS);
-	executeAreaCallbacks(areaLeaveCallbacks, "OnPlayerLeaveDynamicArea");
-	executeAreaCallbacks(areaEnterCallbacks, "OnPlayerEnterDynamicArea");
+	executeAreaCallbacks(areaLeaveCallbacks, Utility::PUBLIC_ON_PLAYER_LEAVE_DYNAMIC_AREA);
+	executeAreaCallbacks(areaEnterCallbacks, Utility::PUBLIC_ON_PLAYER_ENTER_DYNAMIC_AREA);
 	if (!objectMoveCallbacks.empty())
 	{
 		std::vector<int> callbacks;
@@ -443,7 +443,7 @@ void Streamer::executeCallbacks()
 				for (std::set<AMX*>::iterator i = core->getData()->interfaces.begin(); i != core->getData()->interfaces.end(); ++i)
 				{
 					int amxIndex = 0;
-					if (!amx_FindPublic(*i, "OnDynamicObjectMoved", &amxIndex))
+					if (Utility::findPublic(*i, Utility::PUBLIC_ON_DYNAMIC_OBJECT_MOVED, amxIndex))
 					{
 						amx_Push(*i, static_cast<cell>(*c));
 						amx_Exec(*i, NULL, amxIndex);
@@ -452,8 +452,8 @@ void Streamer::executeCallbacks()
 			}
 		}
 	}
-	executeStreamCallbacks(streamInCallbacks, "Streamer_OnItemStreamIn");
-	executeStreamCallbacks(streamOutCallbacks, "Streamer_OnItemStreamOut");
+	executeStreamCallbacks(streamInCallbacks, Utility::PUBLIC_STREAMER_ON_ITEM_STREAM_IN);
+	executeStreamCallbacks(streamOutCallbacks, Utility::PUBLIC_STREAMER_ON_ITEM_STREAM_OUT);
 }
 
 template<typename Traits>
@@ -532,31 +532,36 @@ void Streamer::processSingleVisibleItem(Player &player, const std::vector<Shared
 void Streamer::discoverActors(Player &player, const std::vector<SharedCell> &cells)
 {
 	Profiler::Scope profilerScope(Profiler::SECTION_DISCOVER_ACTORS);
-	if (!ompgdk::IsPlayerNPC(player.playerId))
+	if (ompgdk::IsPlayerNPC(player.playerId))
 	{
-		for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
+		return;
+	}
+	static const std::unordered_set<int> anyWorld;
+	const int candidateWorlds[] = { -1, player.worldId };
+	const float radiusMultiplier = player.radiusMultipliers[STREAMER_TYPE_ACTOR];
+	std::unordered_map<std::pair<int, int>, Item::SharedActor, pair_hash> &discoveredActors = core->getData()->discoveredActors;
+	for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
+	{
+		for (std::vector<Item::SharedActor>::const_iterator a = (*c)->actors.get().begin(); a != (*c)->actors.get().end(); ++a)
 		{
-			for (std::vector<Item::SharedActor>::const_iterator a = (*c)->actors.get().begin(); a != (*c)->actors.get().end(); ++a)
+			const Item::Actor &actor = **a;
+			if (actor.worlds.find(-1) == actor.worlds.end() && actor.worlds.find(player.worldId) == actor.worlds.end())
 			{
-				for (std::unordered_set<int>::const_iterator w = (*a)->worlds.begin(); w != (*a)->worlds.end(); ++w)
+				continue;
+			}
+			if (!Streaming::doesPlayerSatisfyConditions(actor.players, player.playerId, actor.interiors, player.interiorId, anyWorld, player.worldId, actor.areas, player.internalAreas, actor.inverseAreaChecking))
+			{
+				continue;
+			}
+			if (actor.comparableStreamDistance >= STREAMER_STATIC_DISTANCE_CUTOFF && !(boost::geometry::comparable_distance(player.position, Eigen::Vector3f(actor.position + actor.positionOffset)) < (actor.comparableStreamDistance * radiusMultiplier)))
+			{
+				continue;
+			}
+			for (const int worldId : candidateWorlds)
+			{
+				if (actor.worlds.find(worldId) != actor.worlds.end())
 				{
-					if (player.worldId != *w && *w != -1)
-					{
-						continue;
-					}
-
-					std::unordered_map<std::pair<int, int>, Item::SharedActor, pair_hash>::iterator d = core->getData()->discoveredActors.find(std::make_pair((*a)->actorId, *w));
-					if (d == core->getData()->discoveredActors.end())
-					{
-						const int playerWorldId = *w == -1 ? -1 : player.worldId;
-						if (Streaming::doesPlayerSatisfyConditions((*a)->players, player.playerId, (*a)->interiors, player.interiorId, (*a)->worlds, playerWorldId, (*a)->areas, player.internalAreas, (*a)->inverseAreaChecking))
-						{
-							if ((*a)->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF || boost::geometry::comparable_distance(player.position, Eigen::Vector3f((*a)->position + (*a)->positionOffset)) < ((*a)->comparableStreamDistance * player.radiusMultipliers[STREAMER_TYPE_ACTOR]))
-							{
-								core->getData()->discoveredActors.insert(std::make_pair(std::make_pair((*a)->actorId, *w), *a));
-							}
-						}
-					}
+					discoveredActors.insert(std::make_pair(std::make_pair(actor.actorId, worldId), *a));
 				}
 			}
 		}
@@ -566,46 +571,51 @@ void Streamer::discoverActors(Player &player, const std::vector<SharedCell> &cel
 void Streamer::streamActors()
 {
 	Profiler::Scope profilerScope(Profiler::SECTION_STREAM_ACTORS);
-	std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.begin();
-	while (i != core->getData()->internalActors.end())
+	std::unordered_map<std::pair<int, int>, Item::SharedActor, pair_hash> &discoveredActors = core->getData()->discoveredActors;
+	std::unordered_map<std::pair<int, int>, int, pair_hash> &internalActors = core->getData()->internalActors;
+	std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = internalActors.begin();
+	while (i != internalActors.end())
 	{
-		std::unordered_map<std::pair<int, int>, Item::SharedActor, pair_hash>::iterator d = core->getData()->discoveredActors.find(i->first);
-		if (d == core->getData()->discoveredActors.end())
+		std::unordered_map<std::pair<int, int>, Item::SharedActor, pair_hash>::iterator d = discoveredActors.find(i->first);
+		if (d == discoveredActors.end())
 		{
 			ompgdk::DestroyActor(i->second);
-			i = core->getData()->internalActors.erase(i);
+			i = internalActors.erase(i);
 		}
 		else
 		{
-			core->getData()->discoveredActors.erase(d);
+			discoveredActors.erase(d);
 			++i;
 		}
 	}
 	std::multimap<int, std::pair<int, Item::SharedActor> > sortedActors;
-	for (std::unordered_map<std::pair<int, int>, Item::SharedActor, pair_hash>::iterator d = core->getData()->discoveredActors.begin(); d != core->getData()->discoveredActors.end(); ++d)
+	for (std::unordered_map<std::pair<int, int>, Item::SharedActor, pair_hash>::iterator d = discoveredActors.begin(); d != discoveredActors.end(); ++d)
 	{
 		sortedActors.insert(std::make_pair(d->second->priority, std::make_pair(d->first.second, d->second)));
 	}
-	core->getData()->discoveredActors.clear();
+	discoveredActors.clear();
+	const std::size_t maxVisibleActors = core->getData()->getGlobalMaxVisibleItems(STREAMER_TYPE_ACTOR);
 	for (std::multimap<int, std::pair<int, Item::SharedActor> >::iterator s = sortedActors.begin(); s != sortedActors.end(); ++s)
 	{
-		if (core->getData()->internalActors.size() == core->getData()->getGlobalMaxVisibleItems(STREAMER_TYPE_ACTOR))
+		if (internalActors.size() == maxVisibleActors)
 		{
 			break;
 		}
-		int internalId = ompgdk::CreateActor(s->second.second->modelId, s->second.second->position[0], s->second.second->position[1], s->second.second->position[2], s->second.second->rotation);
+		const int worldId = s->second.first;
+		const Item::Actor &actor = *s->second.second;
+		const int internalId = ompgdk::CreateActor(actor.modelId, actor.position[0], actor.position[1], actor.position[2], actor.rotation);
 		if (internalId == INVALID_ACTOR_ID)
 		{
 			break;
 		}
-		ompgdk::SetActorInvulnerable(internalId, s->second.second->invulnerable);
-		ompgdk::SetActorHealth(internalId, s->second.second->health);
-		ompgdk::SetActorVirtualWorld(internalId, s->second.first);
-		if (s->second.second->anim)
+		ompgdk::SetActorInvulnerable(internalId, actor.invulnerable);
+		ompgdk::SetActorHealth(internalId, actor.health);
+		ompgdk::SetActorVirtualWorld(internalId, worldId);
+		if (actor.anim)
 		{
-			ompgdk::ApplyActorAnimation(internalId, s->second.second->anim->lib.c_str(), s->second.second->anim->name.c_str(), s->second.second->anim->delta, s->second.second->anim->loop, s->second.second->anim->lockx, s->second.second->anim->locky, s->second.second->anim->freeze, s->second.second->anim->time);
+			ompgdk::ApplyActorAnimation(internalId, actor.anim->lib.c_str(), actor.anim->name.c_str(), actor.anim->delta, actor.anim->loop, actor.anim->lockx, actor.anim->locky, actor.anim->freeze, actor.anim->time);
 		}
-		core->getData()->internalActors.insert(std::make_pair(std::make_pair(s->second.second->actorId, s->second.first), internalId));
+		internalActors.insert(std::make_pair(std::make_pair(actor.actorId, worldId), internalId));
 	}
 }
 
