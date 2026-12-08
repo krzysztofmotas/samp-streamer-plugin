@@ -22,6 +22,7 @@ Item fields, `src/utility/misc.h` and `amx.h`:
 - `setItemFilters` (single world, interior, player and area values) and `convertArraysToItemFilters` (the `*Ex` arrays); areas have no area filter, so their overloads take three.
 - `isItemStatic`/`setItemStatic` for the static stream distance toggle; `setItemStreamDistance` (keeps static and attach boosted distances), `ensureAnyWorld` (pickups and actors fall back to world -1), `isItemInWorld`.
 - Areas: `setAreaRadius`, `updateAreaSize` (rectangle, cuboid, polygon), `isPlanarArea`, `getAreaCentre`.
+- Area natives (`natives/areas.cpp`): `getAreaComparableDistance` and `storeOrderedAreas` for every "areas sorted by distance" result, `forEachAreaAtPoint` for grid point lookups, `attachArea`/`detachArea` for the attach natives.
 - Updates to viewers: `sendObjectPosition`, `sendObjectRotation`, `sendTextLabelText`, `sendInternalActorsPosition`, `sendInternalActorsHealth`, `recreateInternalActors`, `recreatePlayerPickups`, `Streaming::recreateForViewers<Traits>`. Prefer a direct send over recreating the item when the client supports it.
 - Texts per language: `getTextLabelTextForLanguage`, `getMaterialTextForLanguage`, `sendTextLabelText` (all viewers), `sendTextLabelLanguageText` and `sendObjectMaterialLanguageText` (viewers of one language), `sendObjectMaterialText`, `sendPlayerMaterialText` (one `SetPlayerObjectMaterialText` call).
 - Strings to and from Pawn: `convertNativeStringToString`, `convertStringToNativeString`; never call `amx_GetAddr`/`amx_SetString` directly.
