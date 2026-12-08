@@ -140,22 +140,22 @@ cell AMX_NATIVE_CALL Natives::IsValidDynamicArea(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::GetDynamicAreaType(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[1]));
-	if (a != core->getData()->areas.end())
+	const Item::SharedArea &a = Utility::findItem<STREAMER_TYPE_AREA>(static_cast<int>(params[1]));
+	if (!a)
 	{
-		return a->second->type;
+		return -1;
 	}
-	return -1;
+	return a->type;
 }
 
 cell AMX_NATIVE_CALL Natives::GetDynamicPolygonPoints(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(3);
-	std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[1]));
-	if (a != core->getData()->areas.end() && a->second->type == STREAMER_AREA_TYPE_POLYGON)
+	const Item::SharedArea &a = Utility::findItem<STREAMER_TYPE_AREA>(static_cast<int>(params[1]));
+	if (a && a->type == STREAMER_AREA_TYPE_POLYGON)
 	{
-		Utility::convertPolygonToArray(amx, params[2], params[3], std::get<Polygon2d>(a->second->position));
-		return static_cast<cell>(std::get<Polygon2d>(a->second->position).outer().size());
+		Utility::convertPolygonToArray(amx, params[2], params[3], std::get<Polygon2d>(a->position));
+		return static_cast<cell>(std::get<Polygon2d>(a->position).outer().size());
 	}
 	return 0;
 }
@@ -163,10 +163,10 @@ cell AMX_NATIVE_CALL Natives::GetDynamicPolygonPoints(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::GetDynamicPolygonNumberPoints(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[1]));
-	if (a != core->getData()->areas.end() && a->second->type == STREAMER_AREA_TYPE_POLYGON)
+	const Item::SharedArea &a = Utility::findItem<STREAMER_TYPE_AREA>(static_cast<int>(params[1]));
+	if (a && a->type == STREAMER_AREA_TYPE_POLYGON)
 	{
-		return static_cast<cell>(std::get<Polygon2d>(a->second->position).outer().size());
+		return static_cast<cell>(std::get<Polygon2d>(a->position).outer().size());
 	}
 	return 0;
 }
@@ -174,14 +174,14 @@ cell AMX_NATIVE_CALL Natives::GetDynamicPolygonNumberPoints(AMX *amx, cell *para
 cell AMX_NATIVE_CALL Natives::IsPlayerInDynamicArea(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(3);
-	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
-	if (p != core->getData()->players.end())
+	Player *p = Utility::findPlayer(static_cast<int>(params[1]));
+	if (p)
 	{
 		bool recheck = static_cast<int>(params[3]) != 0;
 		if (!recheck)
 		{
-			std::unordered_set<int>::iterator i = p->second.internalAreas.find(static_cast<int>(params[2]));
-			if (i != p->second.internalAreas.end())
+			std::unordered_set<int>::iterator i = p->internalAreas.find(static_cast<int>(params[2]));
+			if (i != p->internalAreas.end())
 			{
 				return 1;
 			}
@@ -192,7 +192,7 @@ cell AMX_NATIVE_CALL Natives::IsPlayerInDynamicArea(AMX *amx, cell *params)
 			if (a != core->getData()->areas.end())
 			{
 
-				return static_cast<cell>(core->getStreamer()->processPlayerArea(p->second, a->second, ompgdk::GetPlayerState(p->second.playerId)) != 0);
+				return static_cast<cell>(core->getStreamer()->processPlayerArea(*p, a->second, ompgdk::GetPlayerState(p->playerId)) != 0);
 			}
 		}
 	}
@@ -202,23 +202,23 @@ cell AMX_NATIVE_CALL Natives::IsPlayerInDynamicArea(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::IsPlayerInAnyDynamicArea(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
-	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
-	if (p != core->getData()->players.end())
+	Player *p = Utility::findPlayer(static_cast<int>(params[1]));
+	if (p)
 	{
 		bool recheck = static_cast<int>(params[2]) != 0;
 		if (!recheck)
 		{
-			if (!p->second.internalAreas.empty())
+			if (!p->internalAreas.empty())
 			{
 				return 1;
 			}
 		}
 		else
 		{
-			int state = ompgdk::GetPlayerState(p->second.playerId);
+			int state = ompgdk::GetPlayerState(p->playerId);
 			for (std::unordered_map<int, Item::SharedArea>::const_iterator a = core->getData()->areas.begin(); a != core->getData()->areas.end(); ++a)
 			{
-				if (core->getStreamer()->processPlayerArea(p->second, a->second, state) != 0)
+				if (core->getStreamer()->processPlayerArea(*p, a->second, state) != 0)
 				{
 					return 1;
 				}
@@ -295,12 +295,12 @@ cell AMX_NATIVE_CALL Natives::IsAnyPlayerInAnyDynamicArea(AMX *amx, cell *params
 cell AMX_NATIVE_CALL Natives::IsPointInDynamicArea(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(4);
-	std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[1]));
-	if (a != core->getData()->areas.end())
+	const Item::SharedArea &a = Utility::findItem<STREAMER_TYPE_AREA>(static_cast<int>(params[1]));
+	if (!a)
 	{
-		return Utility::isPointInArea(Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4])), a->second);
+		return 0;
 	}
-	return 0;
+	return Utility::isPointInArea(Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4])), a);
 }
 
 cell AMX_NATIVE_CALL Natives::IsPointInAnyDynamicArea(AMX *amx, cell *params)
@@ -319,12 +319,12 @@ cell AMX_NATIVE_CALL Natives::IsPointInAnyDynamicArea(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::IsLineInDynamicArea(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(7);
-	std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[1]));
-	if (a != core->getData()->areas.end())
+	const Item::SharedArea &a = Utility::findItem<STREAMER_TYPE_AREA>(static_cast<int>(params[1]));
+	if (!a)
 	{
-		return Utility::doesLineSegmentIntersectArea(Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4])), Eigen::Vector3f(amx_ctof(params[5]), amx_ctof(params[6]), amx_ctof(params[7])), a->second);
+		return 0;
 	}
-	return 0;
+	return Utility::doesLineSegmentIntersectArea(Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4])), Eigen::Vector3f(amx_ctof(params[5]), amx_ctof(params[6]), amx_ctof(params[7])), a);
 }
 
 cell AMX_NATIVE_CALL Natives::IsLineInAnyDynamicArea(AMX *amx, cell *params)
@@ -343,73 +343,73 @@ cell AMX_NATIVE_CALL Natives::IsLineInAnyDynamicArea(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::GetPlayerDynamicAreas(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(3);
-	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
-	if (p != core->getData()->players.end())
+	Player *p = Utility::findPlayer(static_cast<int>(params[1]));
+	if (!p)
 	{
-		std::multimap<float, int> orderedAreas;
-		for (std::unordered_set<int>::iterator i = p->second.internalAreas.begin(); i != p->second.internalAreas.end(); ++i)
-		{
-			std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(*i);
-			if (a != core->getData()->areas.end())
-			{
-				const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &position = a->second->position;
-				float distance = 0.0f;
-				switch (a->second->type)
-				{
-					case STREAMER_AREA_TYPE_CIRCLE:
-					case STREAMER_AREA_TYPE_CYLINDER:
-					{
-						distance = static_cast<float>(boost::geometry::comparable_distance(Eigen::Vector2f(p->second.position[0], p->second.position[1]), std::get<Eigen::Vector2f>(position)));
-						break;
-					}
-					case STREAMER_AREA_TYPE_SPHERE:
-					{
-						distance = static_cast<float>(boost::geometry::comparable_distance(p->second.position, std::get<Eigen::Vector3f>(position)));
-						break;
-					}
-					case STREAMER_AREA_TYPE_RECTANGLE:
-					{
-						Eigen::Vector2f centroid = boost::geometry::return_centroid<Eigen::Vector2f>(std::get<Box2d>(position));
-						distance = static_cast<float>(boost::geometry::comparable_distance(Eigen::Vector2f(p->second.position[0], p->second.position[1]), centroid));
-						break;
-					}
-					case STREAMER_AREA_TYPE_CUBOID:
-					{
-						Eigen::Vector3f centroid = boost::geometry::return_centroid<Eigen::Vector3f>(std::get<Box3d>(position));
-						distance = static_cast<float>(boost::geometry::comparable_distance(p->second.position, centroid));
-						break;
-					
-					}
-					case STREAMER_AREA_TYPE_POLYGON:
-					{
-						Eigen::Vector2f centroid = boost::geometry::return_centroid<Eigen::Vector2f>(std::get<Polygon2d>(position));
-						distance = static_cast<float>(boost::geometry::comparable_distance(Eigen::Vector2f(p->second.position[0], p->second.position[1]), centroid));
-						break;
-					}
-				}
-				orderedAreas.insert(std::pair<float, int>(distance, a->first));
-			}
-		}
-		std::vector<int> finalAreas;
-		for (std::map<float, int>::iterator i = orderedAreas.begin(); i != orderedAreas.end(); ++i)
-		{
-			finalAreas.push_back(i->second);
-		}
-		Utility::convertContainerToArray(amx, params[2], params[3], finalAreas);
-		return static_cast<cell>(finalAreas.size());
+		return 0;
 	}
-	return 0;
+	std::multimap<float, int> orderedAreas;
+	for (std::unordered_set<int>::iterator i = p->internalAreas.begin(); i != p->internalAreas.end(); ++i)
+	{
+		const Item::SharedArea &a = Utility::findItem<STREAMER_TYPE_AREA>(*i);
+		if (a)
+		{
+			const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &position = a->position;
+			float distance = 0.0f;
+			switch (a->type)
+			{
+				case STREAMER_AREA_TYPE_CIRCLE:
+				case STREAMER_AREA_TYPE_CYLINDER:
+				{
+					distance = static_cast<float>(boost::geometry::comparable_distance(Eigen::Vector2f(p->position[0], p->position[1]), std::get<Eigen::Vector2f>(position)));
+					break;
+				}
+				case STREAMER_AREA_TYPE_SPHERE:
+				{
+					distance = static_cast<float>(boost::geometry::comparable_distance(p->position, std::get<Eigen::Vector3f>(position)));
+					break;
+				}
+				case STREAMER_AREA_TYPE_RECTANGLE:
+				{
+					Eigen::Vector2f centroid = boost::geometry::return_centroid<Eigen::Vector2f>(std::get<Box2d>(position));
+					distance = static_cast<float>(boost::geometry::comparable_distance(Eigen::Vector2f(p->position[0], p->position[1]), centroid));
+					break;
+				}
+				case STREAMER_AREA_TYPE_CUBOID:
+				{
+					Eigen::Vector3f centroid = boost::geometry::return_centroid<Eigen::Vector3f>(std::get<Box3d>(position));
+					distance = static_cast<float>(boost::geometry::comparable_distance(p->position, centroid));
+					break;
+				
+				}
+				case STREAMER_AREA_TYPE_POLYGON:
+				{
+					Eigen::Vector2f centroid = boost::geometry::return_centroid<Eigen::Vector2f>(std::get<Polygon2d>(position));
+					distance = static_cast<float>(boost::geometry::comparable_distance(Eigen::Vector2f(p->position[0], p->position[1]), centroid));
+					break;
+				}
+			}
+			orderedAreas.insert(std::pair<float, int>(distance, a->areaId));
+		}
+	}
+	std::vector<int> finalAreas;
+	for (std::map<float, int>::iterator i = orderedAreas.begin(); i != orderedAreas.end(); ++i)
+	{
+		finalAreas.push_back(i->second);
+	}
+	Utility::convertContainerToArray(amx, params[2], params[3], finalAreas);
+	return static_cast<cell>(finalAreas.size());
 }
 
 cell AMX_NATIVE_CALL Natives::GetPlayerNumberDynamicAreas(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
-	if (p != core->getData()->players.end())
+	Player *p = Utility::findPlayer(static_cast<int>(params[1]));
+	if (!p)
 	{
-		return static_cast<cell>(p->second.internalAreas.size());
+		return 0;
 	}
-	return 0;
+	return static_cast<cell>(p->internalAreas.size());
 }
 
 cell AMX_NATIVE_CALL Natives::GetDynamicAreasForPoint(AMX *amx, cell *params)
@@ -563,28 +563,28 @@ cell AMX_NATIVE_CALL Natives::GetNumberDynamicAreasForLine(AMX *amx, cell *param
 cell AMX_NATIVE_CALL Natives::AttachDynamicAreaToObject(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(7);
-	std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[1]));
-	if (a != core->getData()->areas.end())
+	const Item::SharedArea &a = Utility::findItem<STREAMER_TYPE_AREA>(static_cast<int>(params[1]));
+	if (a)
 	{
 		if ((static_cast<int>(params[2]) != INVALID_OBJECT_ID && static_cast<int>(params[3]) != STREAMER_OBJECT_TYPE_DYNAMIC) || (static_cast<int>(params[2]) != INVALID_STREAMER_ID && static_cast<int>(params[3]) == STREAMER_OBJECT_TYPE_DYNAMIC))
 		{
-			a->second->attach = std::make_shared<Item::Area::Attach>();
-			a->second->attach->player = INVALID_PLAYER_ID;
-			a->second->attach->vehicle = INVALID_VEHICLE_ID;
-			a->second->attach->position = a->second->position;
-			a->second->attach->object = std::make_tuple(static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]));
-			a->second->attach->positionOffset = Eigen::Vector3f(amx_ctof(params[5]), amx_ctof(params[6]), amx_ctof(params[7]));
-			core->getStreamer()->attachedAreas.insert(a->second);
+			a->attach = std::make_shared<Item::Area::Attach>();
+			a->attach->player = INVALID_PLAYER_ID;
+			a->attach->vehicle = INVALID_VEHICLE_ID;
+			a->attach->position = a->position;
+			a->attach->object = std::make_tuple(static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]));
+			a->attach->positionOffset = Eigen::Vector3f(amx_ctof(params[5]), amx_ctof(params[6]), amx_ctof(params[7]));
+			core->getStreamer()->attachedAreas.insert(a);
 		}
 		else
 		{
-			if (a->second->attach)
+			if (a->attach)
 			{
-				if ((std::get<0>(a->second->attach->object) != INVALID_OBJECT_ID && std::get<1>(a->second->attach->object) != STREAMER_OBJECT_TYPE_DYNAMIC) || (std::get<0>(a->second->attach->object) != INVALID_STREAMER_ID && std::get<1>(a->second->attach->object) == STREAMER_OBJECT_TYPE_DYNAMIC))
+				if ((std::get<0>(a->attach->object) != INVALID_OBJECT_ID && std::get<1>(a->attach->object) != STREAMER_OBJECT_TYPE_DYNAMIC) || (std::get<0>(a->attach->object) != INVALID_STREAMER_ID && std::get<1>(a->attach->object) == STREAMER_OBJECT_TYPE_DYNAMIC))
 				{
-					a->second->attach.reset();
-					core->getStreamer()->attachedAreas.erase(a->second);
-					core->getGrid()->removeArea(a->second, true);
+					a->attach.reset();
+					core->getStreamer()->attachedAreas.erase(a);
+					core->getGrid()->removeArea(a, true);
 				}
 			}
 		}
@@ -596,28 +596,28 @@ cell AMX_NATIVE_CALL Natives::AttachDynamicAreaToObject(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::AttachDynamicAreaToPlayer(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(5);
-	std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[1]));
-	if (a != core->getData()->areas.end())
+	const Item::SharedArea &a = Utility::findItem<STREAMER_TYPE_AREA>(static_cast<int>(params[1]));
+	if (a)
 	{
 		if (static_cast<int>(params[2]) != INVALID_PLAYER_ID)
 		{
-			a->second->attach = std::make_shared<Item::Area::Attach>();
-			a->second->attach->object = std::make_tuple(INVALID_STREAMER_ID, STREAMER_OBJECT_TYPE_DYNAMIC, INVALID_PLAYER_ID);
-			a->second->attach->vehicle = INVALID_VEHICLE_ID;
-			a->second->attach->position = a->second->position;
-			a->second->attach->player = static_cast<int>(params[2]);
-			a->second->attach->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
-			core->getStreamer()->attachedAreas.insert(a->second);
+			a->attach = std::make_shared<Item::Area::Attach>();
+			a->attach->object = std::make_tuple(INVALID_STREAMER_ID, STREAMER_OBJECT_TYPE_DYNAMIC, INVALID_PLAYER_ID);
+			a->attach->vehicle = INVALID_VEHICLE_ID;
+			a->attach->position = a->position;
+			a->attach->player = static_cast<int>(params[2]);
+			a->attach->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
+			core->getStreamer()->attachedAreas.insert(a);
 		}
 		else
 		{
-			if (a->second->attach)
+			if (a->attach)
 			{
-				if (a->second->attach->player != INVALID_PLAYER_ID)
+				if (a->attach->player != INVALID_PLAYER_ID)
 				{
-					a->second->attach.reset();
-					core->getStreamer()->attachedAreas.erase(a->second);
-					core->getGrid()->removeArea(a->second, true);
+					a->attach.reset();
+					core->getStreamer()->attachedAreas.erase(a);
+					core->getGrid()->removeArea(a, true);
 				}
 			}
 		}
@@ -629,28 +629,28 @@ cell AMX_NATIVE_CALL Natives::AttachDynamicAreaToPlayer(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::AttachDynamicAreaToVehicle(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(5);
-	std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[1]));
-	if (a != core->getData()->areas.end())
+	const Item::SharedArea &a = Utility::findItem<STREAMER_TYPE_AREA>(static_cast<int>(params[1]));
+	if (a)
 	{
 		if (static_cast<int>(params[2]) != INVALID_VEHICLE_ID)
 		{
-			a->second->attach = std::make_shared<Item::Area::Attach>();
-			a->second->attach->object = std::make_tuple(INVALID_STREAMER_ID, STREAMER_OBJECT_TYPE_DYNAMIC, INVALID_PLAYER_ID);
-			a->second->attach->player = INVALID_PLAYER_ID;
-			a->second->attach->position = a->second->position;
-			a->second->attach->vehicle = static_cast<int>(params[2]);
-			a->second->attach->positionOffset = a->second->attach->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
-			core->getStreamer()->attachedAreas.insert(a->second);
+			a->attach = std::make_shared<Item::Area::Attach>();
+			a->attach->object = std::make_tuple(INVALID_STREAMER_ID, STREAMER_OBJECT_TYPE_DYNAMIC, INVALID_PLAYER_ID);
+			a->attach->player = INVALID_PLAYER_ID;
+			a->attach->position = a->position;
+			a->attach->vehicle = static_cast<int>(params[2]);
+			a->attach->positionOffset = a->attach->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
+			core->getStreamer()->attachedAreas.insert(a);
 		}
 		else
 		{
-			if (a->second->attach)
+			if (a->attach)
 			{
-				if (a->second->attach->vehicle != INVALID_VEHICLE_ID)
+				if (a->attach->vehicle != INVALID_VEHICLE_ID)
 				{
-					a->second->attach.reset();
-					core->getStreamer()->attachedAreas.erase(a->second);
-					core->getGrid()->removeArea(a->second, true);
+					a->attach.reset();
+					core->getStreamer()->attachedAreas.erase(a);
+					core->getGrid()->removeArea(a, true);
 				}
 			}
 		}
@@ -662,22 +662,22 @@ cell AMX_NATIVE_CALL Natives::AttachDynamicAreaToVehicle(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::ToggleDynAreaSpectateMode(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
-	std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[1]));
-	if (a != core->getData()->areas.end())
+	const Item::SharedArea &a = Utility::findItem<STREAMER_TYPE_AREA>(static_cast<int>(params[1]));
+	if (!a)
 	{
-		a->second->spectateMode = static_cast<int>(params[2]) != 0;
-		return 1;
+		return 0;
 	}
-	return 0;
+	a->spectateMode = static_cast<int>(params[2]) != 0;
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::IsToggleDynAreaSpectateMode(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[1]));
-	if (a != core->getData()->areas.end())
+	const Item::SharedArea &a = Utility::findItem<STREAMER_TYPE_AREA>(static_cast<int>(params[1]));
+	if (!a)
 	{
-		return static_cast<cell>(a->second->spectateMode != 0);
+		return 0;
 	}
-	return 0;
+	return static_cast<cell>(a->spectateMode != 0);
 }

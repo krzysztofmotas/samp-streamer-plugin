@@ -52,13 +52,14 @@ cell AMX_NATIVE_CALL Natives::IsValidDynamicCP(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::IsPlayerInDynamicCP(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
-	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
-	if (p != core->getData()->players.end())
+	Player *p = Utility::findPlayer(static_cast<int>(params[1]));
+	if (!p)
 	{
-		if (p->second.activeCheckpoint == static_cast<int>(params[2]))
-		{
-			return 1;
-		}
+		return 0;
+	}
+	if (p->activeCheckpoint == static_cast<int>(params[2]))
+	{
+		return 1;
 	}
 	return 0;
 }
@@ -66,10 +67,10 @@ cell AMX_NATIVE_CALL Natives::IsPlayerInDynamicCP(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::GetPlayerVisibleDynamicCP(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
-	if (p != core->getData()->players.end())
+	Player *p = Utility::findPlayer(static_cast<int>(params[1]));
+	if (!p)
 	{
-		return p->second.visibleCheckpoint;
+		return 0;
 	}
-	return 0;
+	return p->visibleCheckpoint;
 }

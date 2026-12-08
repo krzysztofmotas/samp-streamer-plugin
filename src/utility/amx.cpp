@@ -20,6 +20,7 @@
 #include <unordered_map>
 #include "amx.h"
 #include "../core.h"
+#include "../utility/item-lookup.h"
 
 using namespace Utility;
 
@@ -247,15 +248,15 @@ void Utility::destroyAllItemsInInterface(AMX *amx)
 void Utility::executeFinalAreaCallbacks(int areaid)
 {
 	std::vector<std::tuple<int, int> > callbacks;
-	std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(areaid);
-	if (a != core->getData()->areas.end())
+	const Item::SharedArea &a = Utility::findItem<STREAMER_TYPE_AREA>(areaid);
+	if (a)
 	{
 		for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
 		{
-			std::unordered_set<int>::iterator i = p->second.internalAreas.find(a->first);
+			std::unordered_set<int>::iterator i = p->second.internalAreas.find(a->areaId);
 			if (i != p->second.internalAreas.end())
 			{
-				callbacks.push_back(std::make_tuple(a->first, p->first));
+				callbacks.push_back(std::make_tuple(a->areaId, p->first));
 			}
 		}
 	}

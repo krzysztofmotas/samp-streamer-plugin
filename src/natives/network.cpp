@@ -19,6 +19,7 @@
 #include "../natives.h"
 #include "../core.h"
 #include "../utility.h"
+#include "../utility/item-lookup.h"
 
 cell AMX_NATIVE_CALL Natives::Streamer_ToggleNetworkThrottle(AMX *amx, cell *params)
 {
@@ -85,18 +86,18 @@ cell AMX_NATIVE_CALL Natives::Streamer_SetInstantStreamRadius(AMX *amx, cell *pa
 cell AMX_NATIVE_CALL Natives::Streamer_GetPlayerNetworkStats(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(5);
-	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
-	if (p != core->getData()->players.end())
+	Player *p = Utility::findPlayer(static_cast<int>(params[1]));
+	if (!p)
 	{
-		NetworkStats stats = {};
-		core->getNetworkPacer()->readStatistics(p->second, stats);
-		Utility::storeIntegerInNative(amx, params[2], static_cast<int>(p->second.countPendingChunkItems()));
-		Utility::storeIntegerInNative(amx, params[3], static_cast<int>(stats.messageSendBuffer));
-		Utility::storeIntegerInNative(amx, params[4], static_cast<int>(stats.messagesOnResendQueue));
-		Utility::storeFloatInNative(amx, params[5], static_cast<float>(stats.bitsPerSecond / 1000.0));
-		return 1;
+		return 0;
 	}
-	return 0;
+	NetworkStats stats = {};
+	core->getNetworkPacer()->readStatistics(*p, stats);
+	Utility::storeIntegerInNative(amx, params[2], static_cast<int>(p->countPendingChunkItems()));
+	Utility::storeIntegerInNative(amx, params[3], static_cast<int>(stats.messageSendBuffer));
+	Utility::storeIntegerInNative(amx, params[4], static_cast<int>(stats.messagesOnResendQueue));
+	Utility::storeFloatInNative(amx, params[5], static_cast<float>(stats.bitsPerSecond / 1000.0));
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::Streamer_ToggleInlineMaterials(AMX *amx, cell *params)
@@ -114,53 +115,53 @@ cell AMX_NATIVE_CALL Natives::Streamer_IsToggleInlineMaterials(AMX *amx, cell *p
 cell AMX_NATIVE_CALL Natives::Streamer_GetPlayerClientWorkRate(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(3);
-	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
-	if (p != core->getData()->players.end())
+	Player *p = Utility::findPlayer(static_cast<int>(params[1]));
+	if (!p)
 	{
-		Utility::storeFloatInNative(amx, params[2], p->second.networkBudget.clientWorkRate);
-		Utility::storeFloatInNative(amx, params[3], p->second.networkBudget.clientWorkBurst);
-		return 1;
+		return 0;
 	}
-	return 0;
+	Utility::storeFloatInNative(amx, params[2], p->networkBudget.clientWorkRate);
+	Utility::storeFloatInNative(amx, params[3], p->networkBudget.clientWorkBurst);
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::Streamer_SetPlayerClientWorkRate(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(3);
-	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
-	if (p != core->getData()->players.end())
+	Player *p = Utility::findPlayer(static_cast<int>(params[1]));
+	if (!p)
 	{
-		float rate = amx_ctof(params[2]), burst = amx_ctof(params[3]);
-		if (rate >= 0.0f && burst <= 0.0f)
-		{
-			return 0;
-		}
-		p->second.networkBudget.clientWorkRate = rate;
-		p->second.networkBudget.clientWorkBurst = burst;
-		return 1;
+		return 0;
 	}
-	return 0;
+	float rate = amx_ctof(params[2]), burst = amx_ctof(params[3]);
+	if (rate >= 0.0f && burst <= 0.0f)
+	{
+		return 0;
+	}
+	p->networkBudget.clientWorkRate = rate;
+	p->networkBudget.clientWorkBurst = burst;
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::Streamer_ToggleObjectUnreliableUpdates(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		o->second->unreliableUpdates = static_cast<int>(params[2]) != 0;
-		return 1;
+		return 0;
 	}
-	return 0;
+	o->unreliableUpdates = static_cast<int>(params[2]) != 0;
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::Streamer_IsToggleObjectUnreliable(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		return static_cast<cell>(o->second->unreliableUpdates);
+		return 0;
 	}
-	return 0;
+	return static_cast<cell>(o->unreliableUpdates);
 }

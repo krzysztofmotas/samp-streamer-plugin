@@ -18,6 +18,7 @@
 
 #include "misc.h"
 #include "../core.h"
+#include "../utility/item-lookup.h"
 #include "../streaming/item-traits.h"
 
 using namespace Utility;
@@ -339,18 +340,18 @@ void Utility::sendInternalActorsHealth(const Item::Actor &actor)
 
 void Utility::extendAttachedObjectStreamDistance(Item::Object &object)
 {
-	std::unordered_map<int, Item::SharedObject>::iterator parent = core->getData()->objects.find(object.attach->object);
-	if (parent == core->getData()->objects.end())
+	const Item::SharedObject &parent = Utility::findItem<STREAMER_TYPE_OBJECT>(object.attach->object);
+	if (!parent)
 	{
 		return;
 	}
-	if (object.comparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF && parent->second->comparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF)
+	if (object.comparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF && parent->comparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF)
 	{
 		if (object.originalComparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
 		{
 			object.originalComparableStreamDistance = object.comparableStreamDistance;
 		}
-		object.comparableStreamDistance = parent->second->comparableStreamDistance + static_cast<float>(boost::geometry::comparable_distance(object.position, parent->second->position));
+		object.comparableStreamDistance = parent->comparableStreamDistance + static_cast<float>(boost::geometry::comparable_distance(object.position, parent->position));
 	}
 }
 
@@ -488,22 +489,22 @@ std::size_t Utility::getChunkTickRate(int type, int playerid)
 {
 	if (playerid >= 0 && playerid < PLAYER_POOL_SIZE)
 	{
-		std::unordered_map<int, Player>::iterator p = core->getData()->players.find(playerid);
-		if (p != core->getData()->players.end())
+		Player *p = Utility::findPlayer(playerid);
+		if (p)
 		{
 			switch (type)
 			{
 				case STREAMER_TYPE_OBJECT:
 				{
-					return p->second.chunkTickRate[STREAMER_TYPE_OBJECT];
+					return p->chunkTickRate[STREAMER_TYPE_OBJECT];
 				}
 				case STREAMER_TYPE_MAP_ICON:
 				{
-					return p->second.chunkTickRate[STREAMER_TYPE_MAP_ICON];
+					return p->chunkTickRate[STREAMER_TYPE_MAP_ICON];
 				}
 				case STREAMER_TYPE_3D_TEXT_LABEL:
 				{
-					return p->second.chunkTickRate[STREAMER_TYPE_3D_TEXT_LABEL];
+					return p->chunkTickRate[STREAMER_TYPE_3D_TEXT_LABEL];
 				}
 			}
 		}
@@ -515,24 +516,24 @@ bool Utility::setChunkTickRate(int type, std::size_t value, int playerid)
 {
 	if (playerid >= 0 && playerid < PLAYER_POOL_SIZE)
 	{
-		std::unordered_map<int, Player>::iterator p = core->getData()->players.find(playerid);
-		if (p != core->getData()->players.end())
+		Player *p = Utility::findPlayer(playerid);
+		if (p)
 		{
 			switch (type)
 			{
 				case STREAMER_TYPE_OBJECT:
 				{
-					p->second.chunkTickRate[STREAMER_TYPE_OBJECT] = value;
+					p->chunkTickRate[STREAMER_TYPE_OBJECT] = value;
 					return true;
 				}
 				case STREAMER_TYPE_MAP_ICON:
 				{
-					p->second.chunkTickRate[STREAMER_TYPE_MAP_ICON] = value;
+					p->chunkTickRate[STREAMER_TYPE_MAP_ICON] = value;
 					return true;
 				}
 				case STREAMER_TYPE_3D_TEXT_LABEL:
 				{
-					p->second.chunkTickRate[STREAMER_TYPE_3D_TEXT_LABEL] = value;
+					p->chunkTickRate[STREAMER_TYPE_3D_TEXT_LABEL] = value;
 					return true;
 				}
 			}
@@ -566,26 +567,26 @@ std::size_t Utility::getMaxVisibleItems(int type, int playerid)
 {
 	if (playerid >= 0 && playerid < PLAYER_POOL_SIZE)
 	{
-		std::unordered_map<int, Player>::iterator p = core->getData()->players.find(playerid);
-		if (p != core->getData()->players.end())
+		Player *p = Utility::findPlayer(playerid);
+		if (p)
 		{
 			switch (type)
 			{
 				case STREAMER_TYPE_OBJECT:
 				{
-					return p->second.maxVisibleObjects;
+					return p->maxVisibleObjects;
 				}
 				case STREAMER_TYPE_PICKUP:
 				{
-					return p->second.maxVisiblePickups;
+					return p->maxVisiblePickups;
 				}
 				case STREAMER_TYPE_MAP_ICON:
 				{
-					return p->second.maxVisibleMapIcons;
+					return p->maxVisibleMapIcons;
 				}
 				case STREAMER_TYPE_3D_TEXT_LABEL:
 				{
-					return p->second.maxVisibleTextLabels;
+					return p->maxVisibleTextLabels;
 				}
 			}
 		}
@@ -597,29 +598,29 @@ bool Utility::setMaxVisibleItems(int type, std::size_t value, int playerid)
 {
 	if (playerid >= 0 && playerid < PLAYER_POOL_SIZE)
 	{
-		std::unordered_map<int, Player>::iterator p = core->getData()->players.find(playerid);
-		if (p != core->getData()->players.end())
+		Player *p = Utility::findPlayer(playerid);
+		if (p)
 		{
 			switch (type)
 			{
 				case STREAMER_TYPE_OBJECT:
 				{
-					p->second.maxVisibleObjects = value;
+					p->maxVisibleObjects = value;
 					return true;
 				}
 				case STREAMER_TYPE_PICKUP:
 				{
-					p->second.maxVisiblePickups = value;
+					p->maxVisiblePickups = value;
 					return true;
 				}
 				case STREAMER_TYPE_MAP_ICON:
 				{
-					p->second.maxVisibleMapIcons = value;
+					p->maxVisibleMapIcons = value;
 					return true;
 				}
 				case STREAMER_TYPE_3D_TEXT_LABEL:
 				{
-					p->second.maxVisibleTextLabels = value;
+					p->maxVisibleTextLabels = value;
 					return true;
 				}
 			}
@@ -660,10 +661,10 @@ float Utility::getRadiusMultiplier(int type, int playerid)
 	{
 		if (playerid >= 0 && playerid < PLAYER_POOL_SIZE)
 		{
-			std::unordered_map<int, Player>::iterator p = core->getData()->players.find(playerid);
-			if (p != core->getData()->players.end())
+			Player *p = Utility::findPlayer(playerid);
+			if (p)
 			{
-				return p->second.radiusMultipliers[type];
+				return p->radiusMultipliers[type];
 			}
 		}
 	}
@@ -676,10 +677,10 @@ bool Utility::setRadiusMultiplier(int type, float value, int playerid)
 	{
 		if (playerid >= 0 && playerid < PLAYER_POOL_SIZE)
 		{
-			std::unordered_map<int, Player>::iterator p = core->getData()->players.find(playerid);
-			if (p != core->getData()->players.end())
+			Player *p = Utility::findPlayer(playerid);
+			if (p)
 			{
-				p->second.radiusMultipliers[type] = value;
+				p->radiusMultipliers[type] = value;
 				return true;
 			}
 		}

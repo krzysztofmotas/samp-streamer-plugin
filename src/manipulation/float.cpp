@@ -20,6 +20,7 @@
 #include "../core.h"
 #include "../streaming/item-traits.h"
 #include "../utility.h"
+#include "../utility/item-lookup.h"
 
 using namespace Manipulation;
 
@@ -158,8 +159,8 @@ int Manipulation::getFloatData(AMX *amx, cell *params)
 	{
 		case STREAMER_TYPE_OBJECT:
 		{
-			std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[2]));
-			if (o == core->getData()->objects.end())
+			const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[2]));
+			if (!o)
 			{
 				error = InvalidId;
 				break;
@@ -170,77 +171,77 @@ int Manipulation::getFloatData(AMX *amx, cell *params)
 				case AttachOffsetY:
 				case AttachOffsetZ:
 				{
-					return o->second->attach ? storeFloat(amx, params[4], o->second->attach->positionOffset[data - AttachOffsetX]) : 0;
+					return o->attach ? storeFloat(amx, params[4], o->attach->positionOffset[data - AttachOffsetX]) : 0;
 				}
 				case AttachRX:
 				case AttachRY:
 				case AttachRZ:
 				{
-					return o->second->attach ? storeFloat(amx, params[4], o->second->attach->rotation[data - AttachRX]) : 0;
+					return o->attach ? storeFloat(amx, params[4], o->attach->rotation[data - AttachRX]) : 0;
 				}
 				case AttachX:
 				case AttachY:
 				case AttachZ:
 				{
-					return o->second->attach ? storeFloat(amx, params[4], o->second->attach->position[data - AttachX]) : 0;
+					return o->attach ? storeFloat(amx, params[4], o->attach->position[data - AttachX]) : 0;
 				}
 				case DrawDistance:
 				{
-					return storeFloat(amx, params[4], o->second->drawDistance);
+					return storeFloat(amx, params[4], o->drawDistance);
 				}
 				case MoveSpeed:
 				{
-					return o->second->move ? storeFloat(amx, params[4], o->second->move->speed) : 0;
+					return o->move ? storeFloat(amx, params[4], o->move->speed) : 0;
 				}
 				case MoveRX:
 				case MoveRY:
 				case MoveRZ:
 				{
-					return o->second->move ? storeFloat(amx, params[4], std::get<0>(o->second->move->rotation)[data - MoveRX]) : 0;
+					return o->move ? storeFloat(amx, params[4], std::get<0>(o->move->rotation)[data - MoveRX]) : 0;
 				}
 				case MoveX:
 				case MoveY:
 				case MoveZ:
 				{
-					return o->second->move ? storeFloat(amx, params[4], std::get<0>(o->second->move->position)[data - MoveX]) : 0;
+					return o->move ? storeFloat(amx, params[4], std::get<0>(o->move->position)[data - MoveX]) : 0;
 				}
 				case RX:
 				case RY:
 				case RZ:
 				{
-					return storeFloat(amx, params[4], o->second->rotation[data - RX]);
+					return storeFloat(amx, params[4], o->rotation[data - RX]);
 				}
 			}
-			return getCommonFloatDataOrError(amx, params[4], o->second, data);
+			return getCommonFloatDataOrError(amx, params[4], o, data);
 		}
 		case STREAMER_TYPE_PICKUP:
 		{
-			std::unordered_map<int, Item::SharedPickup>::iterator p = core->getData()->pickups.find(static_cast<int>(params[2]));
-			if (p == core->getData()->pickups.end())
+			const Item::SharedPickup &p = Utility::findItem<STREAMER_TYPE_PICKUP>(static_cast<int>(params[2]));
+			if (!p)
 			{
 				error = InvalidId;
 				break;
 			}
-			return getCommonFloatDataOrError(amx, params[4], p->second, data);
+			return getCommonFloatDataOrError(amx, params[4], p, data);
 		}
 		case STREAMER_TYPE_CP:
 		{
-			std::unordered_map<int, Item::SharedCheckpoint>::iterator c = core->getData()->checkpoints.find(static_cast<int>(params[2]));
-			if (c == core->getData()->checkpoints.end())
+			const Item::SharedCheckpoint &c = Utility::findItem<STREAMER_TYPE_CP>(static_cast<int>(params[2]));
+			if (!c)
 			{
 				error = InvalidId;
 				break;
 			}
 			if (data == Size)
 			{
-				return storeFloat(amx, params[4], c->second->size);
+				return storeFloat(amx, params[4], c->size);
 			}
-			return getCommonFloatDataOrError(amx, params[4], c->second, data);
+			return getCommonFloatDataOrError(amx, params[4], c, data);
 		}
 		case STREAMER_TYPE_RACE_CP:
 		{
-			std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r = core->getData()->raceCheckpoints.find(static_cast<int>(params[2]));
-			if (r == core->getData()->raceCheckpoints.end())
+			const Item::SharedRaceCheckpoint &r = Utility::findItem<STREAMER_TYPE_RACE_CP>(static_cast<int>(params[2]));
+			if (!r)
 			{
 				error = InvalidId;
 				break;
@@ -251,29 +252,29 @@ int Manipulation::getFloatData(AMX *amx, cell *params)
 				case NextY:
 				case NextZ:
 				{
-					return storeFloat(amx, params[4], r->second->next[data - NextX]);
+					return storeFloat(amx, params[4], r->next[data - NextX]);
 				}
 				case Size:
 				{
-					return storeFloat(amx, params[4], r->second->size);
+					return storeFloat(amx, params[4], r->size);
 				}
 			}
-			return getCommonFloatDataOrError(amx, params[4], r->second, data);
+			return getCommonFloatDataOrError(amx, params[4], r, data);
 		}
 		case STREAMER_TYPE_MAP_ICON:
 		{
-			std::unordered_map<int, Item::SharedMapIcon>::iterator m = core->getData()->mapIcons.find(static_cast<int>(params[2]));
-			if (m == core->getData()->mapIcons.end())
+			const Item::SharedMapIcon &m = Utility::findItem<STREAMER_TYPE_MAP_ICON>(static_cast<int>(params[2]));
+			if (!m)
 			{
 				error = InvalidId;
 				break;
 			}
-			return getCommonFloatDataOrError(amx, params[4], m->second, data);
+			return getCommonFloatDataOrError(amx, params[4], m, data);
 		}
 		case STREAMER_TYPE_3D_TEXT_LABEL:
 		{
-			std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(static_cast<int>(params[2]));
-			if (t == core->getData()->textLabels.end())
+			const Item::SharedTextLabel &t = Utility::findItem<STREAMER_TYPE_3D_TEXT_LABEL>(static_cast<int>(params[2]));
+			if (!t)
 			{
 				error = InvalidId;
 				break;
@@ -284,19 +285,19 @@ int Manipulation::getFloatData(AMX *amx, cell *params)
 				case AttachY:
 				case AttachZ:
 				{
-					return t->second->attach ? storeFloat(amx, params[4], t->second->attach->position[data - AttachX]) : 0;
+					return t->attach ? storeFloat(amx, params[4], t->attach->position[data - AttachX]) : 0;
 				}
 				case DrawDistance:
 				{
-					return storeFloat(amx, params[4], t->second->drawDistance);
+					return storeFloat(amx, params[4], t->drawDistance);
 				}
 			}
-			return getCommonFloatDataOrError(amx, params[4], t->second, labelPositionData(data));
+			return getCommonFloatDataOrError(amx, params[4], t, labelPositionData(data));
 		}
 		case STREAMER_TYPE_AREA:
 		{
-			std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[2]));
-			if (a == core->getData()->areas.end())
+			const Item::SharedArea &a = Utility::findItem<STREAMER_TYPE_AREA>(static_cast<int>(params[2]));
+			if (!a)
 			{
 				error = InvalidId;
 				break;
@@ -307,9 +308,9 @@ int Manipulation::getFloatData(AMX *amx, cell *params)
 				case AttachY:
 				case AttachZ:
 				{
-					if (a->second->attach)
+					if (a->attach)
 					{
-						float *value = getAreaCentreAxis(a->second->attach->position, a->second->type, data - AttachX);
+						float *value = getAreaCentreAxis(a->attach->position, a->type, data - AttachX);
 						if (value)
 						{
 							return storeFloat(amx, params[4], *value);
@@ -321,7 +322,7 @@ int Manipulation::getFloatData(AMX *amx, cell *params)
 				case AttachOffsetY:
 				case AttachOffsetZ:
 				{
-					return a->second->attach ? storeFloat(amx, params[4], a->second->attach->positionOffset[data - AttachOffsetX]) : 0;
+					return a->attach ? storeFloat(amx, params[4], a->attach->positionOffset[data - AttachOffsetX]) : 0;
 				}
 				case MaxX:
 				case MaxY:
@@ -331,18 +332,18 @@ int Manipulation::getFloatData(AMX *amx, cell *params)
 				case MinZ:
 				{
 					const bool max = data <= MaxZ;
-					float *value = getAreaBoundAxis(*a->second, max, data - (max ? MaxX : MinX));
+					float *value = getAreaBoundAxis(*a, max, data - (max ? MaxX : MinX));
 					return value ? storeFloat(amx, params[4], *value) : 0;
 				}
 				case Size:
 				{
-					return storeFloat(amx, params[4], a->second->size);
+					return storeFloat(amx, params[4], a->size);
 				}
 				case X:
 				case Y:
 				case Z:
 				{
-					float *value = getAreaCentreAxis(a->second->position, a->second->type, data - X);
+					float *value = getAreaCentreAxis(a->position, a->type, data - X);
 					return value ? storeFloat(amx, params[4], *value) : 0;
 				}
 			}
@@ -351,8 +352,8 @@ int Manipulation::getFloatData(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_ACTOR:
 		{
-			std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[2]));
-			if (a == core->getData()->actors.end())
+			const Item::SharedActor &a = Utility::findItem<STREAMER_TYPE_ACTOR>(static_cast<int>(params[2]));
+			if (!a)
 			{
 				error = InvalidId;
 				break;
@@ -361,14 +362,14 @@ int Manipulation::getFloatData(AMX *amx, cell *params)
 			{
 				case Health:
 				{
-					return storeFloat(amx, params[4], a->second->health);
+					return storeFloat(amx, params[4], a->health);
 				}
 				case Rotation:
 				{
-					return storeFloat(amx, params[4], a->second->rotation);
+					return storeFloat(amx, params[4], a->rotation);
 				}
 			}
-			return getCommonFloatDataOrError(amx, params[4], a->second, data);
+			return getCommonFloatDataOrError(amx, params[4], a, data);
 		}
 		default:
 		{
@@ -389,8 +390,8 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 	{
 		case STREAMER_TYPE_OBJECT:
 		{
-			std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[2]));
-			if (o == core->getData()->objects.end())
+			const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[2]));
+			if (!o)
 			{
 				error = InvalidId;
 				break;
@@ -401,9 +402,9 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 				case AttachOffsetY:
 				case AttachOffsetZ:
 				{
-					if (o->second->attach)
+					if (o->attach)
 					{
-						o->second->attach->positionOffset[data - AttachOffsetX] = value;
+						o->attach->positionOffset[data - AttachOffsetX] = value;
 						update = true;
 					}
 					break;
@@ -412,16 +413,16 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 				case AttachRY:
 				case AttachRZ:
 				{
-					if (o->second->attach)
+					if (o->attach)
 					{
-						o->second->attach->rotation[data - AttachRX] = value;
+						o->attach->rotation[data - AttachRX] = value;
 						update = true;
 					}
 					break;
 				}
 				case DrawDistance:
 				{
-					o->second->drawDistance = value;
+					o->drawDistance = value;
 					update = true;
 					break;
 				}
@@ -440,8 +441,8 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 				case RY:
 				case RZ:
 				{
-					o->second->rotation[data - RX] = value;
-					if (o->second->attach || o->second->move)
+					o->rotation[data - RX] = value;
+					if (o->attach || o->move)
 					{
 						update = true;
 					}
@@ -455,17 +456,17 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 				case Y:
 				case Z:
 				{
-					if (o->second->move)
+					if (o->move)
 					{
 						Utility::logError("Streamer_SetFloatData: Object is currently moving and must be stopped first.");
 						return 0;
 					}
-					setCommonFloatData(o->second, data, value, reassign, o->second->attach ? update : sendPosition);
+					setCommonFloatData(o, data, value, reassign, o->attach ? update : sendPosition);
 					break;
 				}
 				default:
 				{
-					if (!setCommonFloatData(o->second, data, value, reassign, update))
+					if (!setCommonFloatData(o, data, value, reassign, update))
 					{
 						error = InvalidData;
 					}
@@ -474,19 +475,19 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 			}
 			if (reassign)
 			{
-				core->getGrid()->removeObject(o->second, true);
+				core->getGrid()->removeObject(o, true);
 			}
 			if (update)
 			{
-				Streaming::recreateForViewers<Streaming::ObjectTraits>(o->second);
+				Streaming::recreateForViewers<Streaming::ObjectTraits>(o);
 			}
 			else if (sendPosition)
 			{
-				Utility::sendObjectPosition(*o->second);
+				Utility::sendObjectPosition(*o);
 			}
 			else if (sendRotation)
 			{
-				Utility::sendObjectRotation(*o->second);
+				Utility::sendObjectRotation(*o);
 			}
 			if (reassign || update || sendPosition || sendRotation)
 			{
@@ -496,23 +497,23 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_PICKUP:
 		{
-			std::unordered_map<int, Item::SharedPickup>::iterator p = core->getData()->pickups.find(static_cast<int>(params[2]));
-			if (p == core->getData()->pickups.end())
+			const Item::SharedPickup &p = Utility::findItem<STREAMER_TYPE_PICKUP>(static_cast<int>(params[2]));
+			if (!p)
 			{
 				error = InvalidId;
 				break;
 			}
-			if (!setCommonFloatData(p->second, data, value, reassign, update))
+			if (!setCommonFloatData(p, data, value, reassign, update))
 			{
 				error = InvalidData;
 			}
 			if (reassign)
 			{
-				core->getGrid()->removePickup(p->second, true);
+				core->getGrid()->removePickup(p, true);
 			}
 			if (update)
 			{
-				Utility::recreatePlayerPickups(p->second);
+				Utility::recreatePlayerPickups(p);
 			}
 			if (reassign || update)
 			{
@@ -522,30 +523,30 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_CP:
 		{
-			std::unordered_map<int, Item::SharedCheckpoint>::iterator c = core->getData()->checkpoints.find(static_cast<int>(params[2]));
-			if (c == core->getData()->checkpoints.end())
+			const Item::SharedCheckpoint &c = Utility::findItem<STREAMER_TYPE_CP>(static_cast<int>(params[2]));
+			if (!c)
 			{
 				error = InvalidId;
 				break;
 			}
 			if (data == Size)
 			{
-				c->second->size = value;
+				c->size = value;
 				update = true;
 			}
-			else if (!setCommonFloatData(c->second, data, value, reassign, update))
+			else if (!setCommonFloatData(c, data, value, reassign, update))
 			{
 				error = InvalidData;
 			}
 			if (reassign)
 			{
-				core->getGrid()->removeCheckpoint(c->second, true);
+				core->getGrid()->removeCheckpoint(c, true);
 			}
 			if (update)
 			{
 				for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
 				{
-					if (p->second.visibleCheckpoint == c->first)
+					if (p->second.visibleCheckpoint == c->checkpointId)
 					{
 						ompgdk::DisablePlayerCheckpoint(p->first);
 						p->second.activeCheckpoint = 0;
@@ -561,8 +562,8 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_RACE_CP:
 		{
-			std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r = core->getData()->raceCheckpoints.find(static_cast<int>(params[2]));
-			if (r == core->getData()->raceCheckpoints.end())
+			const Item::SharedRaceCheckpoint &r = Utility::findItem<STREAMER_TYPE_RACE_CP>(static_cast<int>(params[2]));
+			if (!r)
 			{
 				error = InvalidId;
 				break;
@@ -573,19 +574,19 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 				case NextY:
 				case NextZ:
 				{
-					r->second->next[data - NextX] = value;
+					r->next[data - NextX] = value;
 					update = true;
 					break;
 				}
 				case Size:
 				{
-					r->second->size = value;
+					r->size = value;
 					update = true;
 					break;
 				}
 				default:
 				{
-					if (!setCommonFloatData(r->second, data, value, reassign, update))
+					if (!setCommonFloatData(r, data, value, reassign, update))
 					{
 						error = InvalidData;
 					}
@@ -594,13 +595,13 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 			}
 			if (reassign)
 			{
-				core->getGrid()->removeRaceCheckpoint(r->second, true);
+				core->getGrid()->removeRaceCheckpoint(r, true);
 			}
 			if (update)
 			{
 				for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
 				{
-					if (p->second.visibleRaceCheckpoint == r->first)
+					if (p->second.visibleRaceCheckpoint == r->raceCheckpointId)
 					{
 						ompgdk::DisablePlayerRaceCheckpoint(p->first);
 						p->second.activeRaceCheckpoint = 0;
@@ -616,23 +617,23 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_MAP_ICON:
 		{
-			std::unordered_map<int, Item::SharedMapIcon>::iterator m = core->getData()->mapIcons.find(static_cast<int>(params[2]));
-			if (m == core->getData()->mapIcons.end())
+			const Item::SharedMapIcon &m = Utility::findItem<STREAMER_TYPE_MAP_ICON>(static_cast<int>(params[2]));
+			if (!m)
 			{
 				error = InvalidId;
 				break;
 			}
-			if (!setCommonFloatData(m->second, data, value, reassign, update))
+			if (!setCommonFloatData(m, data, value, reassign, update))
 			{
 				error = InvalidData;
 			}
 			if (reassign)
 			{
-				core->getGrid()->removeMapIcon(m->second, true);
+				core->getGrid()->removeMapIcon(m, true);
 			}
 			if (update)
 			{
-				Streaming::recreateForViewers<Streaming::MapIconTraits>(m->second);
+				Streaming::recreateForViewers<Streaming::MapIconTraits>(m);
 			}
 			if (reassign || update)
 			{
@@ -642,28 +643,28 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_3D_TEXT_LABEL:
 		{
-			std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(static_cast<int>(params[2]));
-			if (t == core->getData()->textLabels.end())
+			const Item::SharedTextLabel &t = Utility::findItem<STREAMER_TYPE_3D_TEXT_LABEL>(static_cast<int>(params[2]));
+			if (!t)
 			{
 				error = InvalidId;
 				break;
 			}
 			if (data == DrawDistance)
 			{
-				t->second->drawDistance = value;
+				t->drawDistance = value;
 				update = true;
 			}
-			else if (!setCommonFloatData(t->second, labelPositionData(data), value, reassign, update))
+			else if (!setCommonFloatData(t, labelPositionData(data), value, reassign, update))
 			{
 				error = InvalidData;
 			}
 			if (reassign)
 			{
-				core->getGrid()->removeTextLabel(t->second, true);
+				core->getGrid()->removeTextLabel(t, true);
 			}
 			if (update)
 			{
-				Streaming::recreateForViewers<Streaming::TextLabelTraits>(t->second);
+				Streaming::recreateForViewers<Streaming::TextLabelTraits>(t);
 			}
 			if (reassign || update)
 			{
@@ -673,15 +674,15 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_AREA:
 		{
-			std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[2]));
-			if (a == core->getData()->areas.end())
+			const Item::SharedArea &a = Utility::findItem<STREAMER_TYPE_AREA>(static_cast<int>(params[2]));
+			if (!a)
 			{
 				error = InvalidId;
 				break;
 			}
-			if (a->second->attach)
+			if (a->attach)
 			{
-				a->second->attach->sourceKnown = false;
+				a->attach->sourceKnown = false;
 			}
 			switch (data)
 			{
@@ -689,11 +690,11 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 				case AttachOffsetY:
 				case AttachOffsetZ:
 				{
-					if (!a->second->attach)
+					if (!a->attach)
 					{
 						return 0;
 					}
-					a->second->attach->positionOffset[data - AttachOffsetX] = value;
+					a->attach->positionOffset[data - AttachOffsetX] = value;
 					return 1;
 				}
 				case MaxX:
@@ -705,7 +706,7 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 				{
 					const bool max = data <= MaxZ;
 					const int axis = data - (max ? MaxX : MinX);
-					float *bound = getAreaBoundAxis(*a->second, max, axis);
+					float *bound = getAreaBoundAxis(*a, max, axis);
 					if (!bound)
 					{
 						return 0;
@@ -720,13 +721,13 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 				}
 				case Size:
 				{
-					switch (a->second->type)
+					switch (a->type)
 					{
 						case STREAMER_AREA_TYPE_CIRCLE:
 						case STREAMER_AREA_TYPE_CYLINDER:
 						case STREAMER_AREA_TYPE_SPHERE:
 						{
-							Utility::setAreaRadius(*a->second, value);
+							Utility::setAreaRadius(*a, value);
 							reassign = true;
 							break;
 						}
@@ -737,7 +738,7 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 				case Y:
 				case Z:
 				{
-					float *centre = getAreaCentreAxis(a->second->position, a->second->type, data - X);
+					float *centre = getAreaCentreAxis(a->position, a->type, data - X);
 					if (!centre)
 					{
 						return 0;
@@ -760,14 +761,14 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 			{
 				break;
 			}
-			Utility::updateAreaSize(*a->second);
-			core->getGrid()->removeArea(a->second, true);
+			Utility::updateAreaSize(*a);
+			core->getGrid()->removeArea(a, true);
 			return 1;
 		}
 		case STREAMER_TYPE_ACTOR:
 		{
-			std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[2]));
-			if (a == core->getData()->actors.end())
+			const Item::SharedActor &a = Utility::findItem<STREAMER_TYPE_ACTOR>(static_cast<int>(params[2]));
+			if (!a)
 			{
 				error = InvalidId;
 				break;
@@ -776,19 +777,19 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 			{
 				case Health:
 				{
-					a->second->health = value;
-					Utility::sendInternalActorsHealth(*a->second);
+					a->health = value;
+					Utility::sendInternalActorsHealth(*a);
 					return 1;
 				}
 				case Rotation:
 				{
-					a->second->rotation = value;
+					a->rotation = value;
 					update = true;
 					break;
 				}
 				default:
 				{
-					if (!setCommonFloatData(a->second, data, value, reassign, sendPosition))
+					if (!setCommonFloatData(a, data, value, reassign, sendPosition))
 					{
 						error = InvalidData;
 					}
@@ -797,15 +798,15 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 			}
 			if (reassign)
 			{
-				core->getGrid()->removeActor(a->second, true);
+				core->getGrid()->removeActor(a, true);
 			}
 			if (update)
 			{
-				Utility::recreateInternalActors(*a->second);
+				Utility::recreateInternalActors(*a);
 			}
 			else if (sendPosition)
 			{
-				Utility::sendInternalActorsPosition(*a->second);
+				Utility::sendInternalActorsPosition(*a);
 			}
 			if (reassign || update || sendPosition)
 			{

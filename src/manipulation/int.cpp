@@ -174,10 +174,10 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 	{
 		case STREAMER_TYPE_OBJECT:
 		{
-			std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[2]));
-			if (o != core->getData()->objects.end())
+			const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[2]));
+			if (o)
 			{
-				if (getCommonIntData(o->second, static_cast<int>(params[3]), result))
+				if (getCommonIntData(o, static_cast<int>(params[3]), result))
 				{
 					return result;
 				}
@@ -185,39 +185,39 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 				{
 					case AttachedObject:
 					{
-						if (o->second->attach)
+						if (o->attach)
 						{
-							return o->second->attach->object;
+							return o->attach->object;
 						}
 						return INVALID_STREAMER_ID;
 					}
 					case AttachedPlayer:
 					{
-						if (o->second->attach)
+						if (o->attach)
 						{
-							return o->second->attach->player;
+							return o->attach->player;
 						}
 						return INVALID_PLAYER_ID;
 					}
 					case AttachedVehicle:
 					{
-						if (o->second->attach)
+						if (o->attach)
 						{
-							return o->second->attach->vehicle;
+							return o->attach->vehicle;
 						}
 						return INVALID_VEHICLE_ID;
 					}
 					case ModelId:
 					{
-						return o->second->modelId;
+						return o->modelId;
 					}
 					case SyncRotation:
 					{
-						if (o->second->attach)
+						if (o->attach)
 						{
-							if (o->second->attach->object != INVALID_STREAMER_ID)
+							if (o->attach->object != INVALID_STREAMER_ID)
 							{
-								return o->second->attach->syncRotation != 0;
+								return o->attach->syncRotation != 0;
 							}
 						}
 						return 0;
@@ -237,10 +237,10 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_PICKUP:
 		{
-			std::unordered_map<int, Item::SharedPickup>::iterator p = core->getData()->pickups.find(static_cast<int>(params[2]));
-			if (p != core->getData()->pickups.end())
+			const Item::SharedPickup &p = Utility::findItem<STREAMER_TYPE_PICKUP>(static_cast<int>(params[2]));
+			if (p)
 			{
-				if (getCommonIntData(p->second, static_cast<int>(params[3]), result))
+				if (getCommonIntData(p, static_cast<int>(params[3]), result))
 				{
 					return result;
 				}
@@ -248,11 +248,11 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 				{
 					case ModelId:
 					{
-						return p->second->modelId;
+						return p->modelId;
 					}
 					case Type:
 					{
-						return p->second->type;
+						return p->type;
 					}
 					default:
 					{
@@ -269,10 +269,10 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_CP:
 		{
-			std::unordered_map<int, Item::SharedCheckpoint>::iterator c = core->getData()->checkpoints.find(static_cast<int>(params[2]));
-			if (c != core->getData()->checkpoints.end())
+			const Item::SharedCheckpoint &c = Utility::findItem<STREAMER_TYPE_CP>(static_cast<int>(params[2]));
+			if (c)
 			{
-				if (getCommonIntData(c->second, static_cast<int>(params[3]), result))
+				if (getCommonIntData(c, static_cast<int>(params[3]), result))
 				{
 					return result;
 				}
@@ -286,10 +286,10 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_RACE_CP:
 		{
-			std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r = core->getData()->raceCheckpoints.find(static_cast<int>(params[2]));
-			if (r != core->getData()->raceCheckpoints.end())
+			const Item::SharedRaceCheckpoint &r = Utility::findItem<STREAMER_TYPE_RACE_CP>(static_cast<int>(params[2]));
+			if (r)
 			{
-				if (getCommonIntData(r->second, static_cast<int>(params[3]), result))
+				if (getCommonIntData(r, static_cast<int>(params[3]), result))
 				{
 					return result;
 				}
@@ -297,7 +297,7 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 				{
 					case Type:
 					{
-						return r->second->type;
+						return r->type;
 					}
 					default:
 					{
@@ -314,10 +314,10 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_MAP_ICON:
 		{
-			std::unordered_map<int, Item::SharedMapIcon>::iterator m = core->getData()->mapIcons.find(static_cast<int>(params[2]));
-			if (m != core->getData()->mapIcons.end())
+			const Item::SharedMapIcon &m = Utility::findItem<STREAMER_TYPE_MAP_ICON>(static_cast<int>(params[2]));
+			if (m)
 			{
-				if (getCommonIntData(m->second, static_cast<int>(params[3]), result))
+				if (getCommonIntData(m, static_cast<int>(params[3]), result))
 				{
 					return result;
 				}
@@ -325,15 +325,15 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 				{
 					case Color:
 					{
-						return m->second->color;
+						return m->color;
 					}
 					case Style:
 					{
-						return m->second->style;
+						return m->style;
 					}
 					case Type:
 					{
-						return m->second->type;
+						return m->type;
 					}
 					default:
 					{
@@ -350,10 +350,10 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_3D_TEXT_LABEL:
 		{
-			std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(static_cast<int>(params[2]));
-			if (t != core->getData()->textLabels.end())
+			const Item::SharedTextLabel &t = Utility::findItem<STREAMER_TYPE_3D_TEXT_LABEL>(static_cast<int>(params[2]));
+			if (t)
 			{
-				if (getCommonIntData(t->second, static_cast<int>(params[3]), result))
+				if (getCommonIntData(t, static_cast<int>(params[3]), result))
 				{
 					return result;
 				}
@@ -361,27 +361,27 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 				{
 					case AttachedPlayer:
 					{
-						if (t->second->attach)
+						if (t->attach)
 						{
-							return t->second->attach->player;
+							return t->attach->player;
 						}
 						return INVALID_PLAYER_ID;
 					}
 					case AttachedVehicle:
 					{
-						if (t->second->attach)
+						if (t->attach)
 						{
-							return t->second->attach->vehicle;
+							return t->attach->vehicle;
 						}
 						return INVALID_VEHICLE_ID;
 					}
 					case Color:
 					{
-						return t->second->color;
+						return t->color;
 					}
 					case TestLOS:
 					{
-						return t->second->testLOS;
+						return t->testLOS;
 					}
 					default:
 					{
@@ -398,10 +398,10 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_AREA:
 		{
-			std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[2]));
-			if (a != core->getData()->areas.end())
+			const Item::SharedArea &a = Utility::findItem<STREAMER_TYPE_AREA>(static_cast<int>(params[2]));
+			if (a)
 			{
-				if (getCommonIntData(a->second, static_cast<int>(params[3]), result))
+				if (getCommonIntData(a, static_cast<int>(params[3]), result))
 				{
 					return result;
 				}
@@ -409,31 +409,31 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 				{
 					case AttachedObject:
 					{
-						if (a->second->attach)
+						if (a->attach)
 						{
-							return std::get<0>(a->second->attach->object);
+							return std::get<0>(a->attach->object);
 						}
 						return INVALID_STREAMER_ID;
 					}
 					case AttachedPlayer:
 					{
-						if (a->second->attach)
+						if (a->attach)
 						{
-							return a->second->attach->player;
+							return a->attach->player;
 						}
 						return INVALID_PLAYER_ID;
 					}
 					case AttachedVehicle:
 					{
-						if (a->second->attach)
+						if (a->attach)
 						{
-							return a->second->attach->vehicle;
+							return a->attach->vehicle;
 						}
 						return INVALID_VEHICLE_ID;
 					}
 					case Type:
 					{
-						return a->second->type;
+						return a->type;
 					}
 					default:
 					{
@@ -450,10 +450,10 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_ACTOR:
 		{
-			std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[2]));
-			if (a != core->getData()->actors.end())
+			const Item::SharedActor &a = Utility::findItem<STREAMER_TYPE_ACTOR>(static_cast<int>(params[2]));
+			if (a)
 			{
-				if (getCommonIntData(a->second, static_cast<int>(params[3]), result))
+				if (getCommonIntData(a, static_cast<int>(params[3]), result))
 				{
 					return result;
 				}
@@ -461,11 +461,11 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 				{
 					case Invulnerable:
 					{
-						return a->second->invulnerable;
+						return a->invulnerable;
 					}
 					case ModelId:
 					{
-						return a->second->modelId;
+						return a->modelId;
 					}
 					default:
 					{
@@ -532,10 +532,10 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 	{
 		case STREAMER_TYPE_OBJECT:
 		{
-			std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[2]));
-			if (o != core->getData()->objects.end())
+			const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[2]));
+			if (o)
 			{
-				if (setCommonIntData(o->second, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
+				if (setCommonIntData(o, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
 				{
 					return result;
 				}
@@ -546,32 +546,32 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 						if (static_cast<int>(params[4]) != INVALID_STREAMER_ID)
 						{
 							// Now we have AttachPlayerObjectToObject built in, no need for YSF
-							if (o->second->move)
+							if (o->move)
 							{
 								Utility::logError("Streamer_SetIntData: Object is currently moving and must be stopped first.");
 								return 0;
 							}
-							o->second->attach = std::make_shared<Item::Object::Attach>();
-							o->second->attach->player = INVALID_PLAYER_ID;
-							o->second->attach->vehicle = INVALID_VEHICLE_ID;
-							o->second->attach->object = static_cast<int>(params[4]);
-							o->second->attach->positionOffset.setZero();
-							o->second->attach->rotation.setZero();
-							o->second->attach->syncRotation = true;
-							Utility::extendAttachedObjectStreamDistance(*o->second);
-							core->getStreamer()->attachedObjects.insert(o->second);
+							o->attach = std::make_shared<Item::Object::Attach>();
+							o->attach->player = INVALID_PLAYER_ID;
+							o->attach->vehicle = INVALID_VEHICLE_ID;
+							o->attach->object = static_cast<int>(params[4]);
+							o->attach->positionOffset.setZero();
+							o->attach->rotation.setZero();
+							o->attach->syncRotation = true;
+							Utility::extendAttachedObjectStreamDistance(*o);
+							core->getStreamer()->attachedObjects.insert(o);
 							update = true;
 						}
 						else
 						{
-							if (o->second->attach)
+							if (o->attach)
 							{
-								if (o->second->attach->object != INVALID_STREAMER_ID)
+								if (o->attach->object != INVALID_STREAMER_ID)
 								{
-									Utility::restoreObjectStreamDistance(*o->second);
-									o->second->attach.reset();
-									core->getStreamer()->attachedObjects.erase(o->second);
-									core->getGrid()->removeObject(o->second, true);
+									Utility::restoreObjectStreamDistance(*o);
+									o->attach.reset();
+									core->getStreamer()->attachedObjects.erase(o);
+									core->getGrid()->removeObject(o, true);
 									update = true;
 								}
 							}
@@ -582,29 +582,29 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 					{
 						if (static_cast<int>(params[4]) != INVALID_PLAYER_ID)
 						{
-							if (o->second->move)
+							if (o->move)
 							{
 								Utility::logError("Streamer_SetIntData: Object is currently moving and must be stopped first.");
 								return 0;
 							}
-							o->second->attach = std::make_shared<Item::Object::Attach>();
-							o->second->attach->object = INVALID_STREAMER_ID;
-							o->second->attach->vehicle = INVALID_VEHICLE_ID;
-							o->second->attach->player = static_cast<int>(params[4]);
-							o->second->attach->positionOffset.setZero();
-							o->second->attach->rotation.setZero();
-							core->getStreamer()->attachedObjects.insert(o->second);
+							o->attach = std::make_shared<Item::Object::Attach>();
+							o->attach->object = INVALID_STREAMER_ID;
+							o->attach->vehicle = INVALID_VEHICLE_ID;
+							o->attach->player = static_cast<int>(params[4]);
+							o->attach->positionOffset.setZero();
+							o->attach->rotation.setZero();
+							core->getStreamer()->attachedObjects.insert(o);
 							update = true;
 						}
 						else
 						{
-							if (o->second->attach)
+							if (o->attach)
 							{
-								if (o->second->attach->player != INVALID_PLAYER_ID)
+								if (o->attach->player != INVALID_PLAYER_ID)
 								{
-									o->second->attach.reset();
-									core->getStreamer()->attachedObjects.erase(o->second);
-									core->getGrid()->removeObject(o->second, true);
+									o->attach.reset();
+									core->getStreamer()->attachedObjects.erase(o);
+									core->getGrid()->removeObject(o, true);
 									update = true;
 								}
 							}
@@ -615,29 +615,29 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 					{
 						if (static_cast<int>(params[4]) != INVALID_VEHICLE_ID)
 						{
-							if (o->second->move)
+							if (o->move)
 							{
 								Utility::logError("Streamer_SetIntData: Object is currently moving and must be stopped first.");
 								return 0;
 							}
-							o->second->attach = std::make_shared<Item::Object::Attach>();
-							o->second->attach->object = INVALID_STREAMER_ID;
-							o->second->attach->player = INVALID_PLAYER_ID;
-							o->second->attach->vehicle = static_cast<int>(params[4]);
-							o->second->attach->positionOffset.setZero();
-							o->second->attach->rotation.setZero();
-							core->getStreamer()->attachedObjects.insert(o->second);
+							o->attach = std::make_shared<Item::Object::Attach>();
+							o->attach->object = INVALID_STREAMER_ID;
+							o->attach->player = INVALID_PLAYER_ID;
+							o->attach->vehicle = static_cast<int>(params[4]);
+							o->attach->positionOffset.setZero();
+							o->attach->rotation.setZero();
+							core->getStreamer()->attachedObjects.insert(o);
 							update = true;
 						}
 						else
 						{
-							if (o->second->attach)
+							if (o->attach)
 							{
-								if (o->second->attach->vehicle != INVALID_VEHICLE_ID)
+								if (o->attach->vehicle != INVALID_VEHICLE_ID)
 								{
-									o->second->attach.reset();
-									core->getStreamer()->attachedObjects.erase(o->second);
-									core->getGrid()->removeObject(o->second, true);
+									o->attach.reset();
+									core->getStreamer()->attachedObjects.erase(o);
+									core->getGrid()->removeObject(o, true);
 									update = true;
 								}
 							}
@@ -646,17 +646,17 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 					}
 					case ModelId:
 					{
-						o->second->modelId = static_cast<int>(params[4]);
+						o->modelId = static_cast<int>(params[4]);
 						update = true;
 						break;
 					}
 					case SyncRotation:
 					{
-						if (o->second->attach)
+						if (o->attach)
 						{
-							if (o->second->attach->object != INVALID_STREAMER_ID)
+							if (o->attach->object != INVALID_STREAMER_ID)
 							{
-								o->second->attach->syncRotation = static_cast<int>(params[4]) != 0;
+								o->attach->syncRotation = static_cast<int>(params[4]) != 0;
 								update = true;
 							}
 						}
@@ -670,7 +670,7 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 				}
 				if (update)
 				{
-					Streaming::recreateForViewers<Streaming::ObjectTraits>(o->second);
+					Streaming::recreateForViewers<Streaming::ObjectTraits>(o);
 				}
 				return 1;
 			}
@@ -682,10 +682,10 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_PICKUP:
 		{
-			std::unordered_map<int, Item::SharedPickup>::iterator p = core->getData()->pickups.find(static_cast<int>(params[2]));
-			if (p != core->getData()->pickups.end())
+			const Item::SharedPickup &p = Utility::findItem<STREAMER_TYPE_PICKUP>(static_cast<int>(params[2]));
+			if (p)
 			{
-				if (setCommonIntData(p->second, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
+				if (setCommonIntData(p, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
 				{
 					return result;
 				}
@@ -693,13 +693,13 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 				{
 					case ModelId:
 					{
-						p->second->modelId = static_cast<int>(params[4]);
+						p->modelId = static_cast<int>(params[4]);
 						update = true;
 						break;
 					}
 					case Type:
 					{
-						p->second->type = static_cast<int>(params[4]);
+						p->type = static_cast<int>(params[4]);
 						update = true;
 						break;
 					}
@@ -711,7 +711,7 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 				}
 				if (update)
 				{
-					Utility::recreatePlayerPickups(p->second);
+					Utility::recreatePlayerPickups(p);
 				}
 				return 1;
 			}
@@ -723,10 +723,10 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_CP:
 		{
-			std::unordered_map<int, Item::SharedCheckpoint>::iterator c = core->getData()->checkpoints.find(static_cast<int>(params[2]));
-			if (c != core->getData()->checkpoints.end())
+			const Item::SharedCheckpoint &c = Utility::findItem<STREAMER_TYPE_CP>(static_cast<int>(params[2]));
+			if (c)
 			{
-				if (setCommonIntData(c->second, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
+				if (setCommonIntData(c, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
 				{
 					return result;
 				}
@@ -740,10 +740,10 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_RACE_CP:
 		{
-			std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r = core->getData()->raceCheckpoints.find(static_cast<int>(params[2]));
-			if (r != core->getData()->raceCheckpoints.end())
+			const Item::SharedRaceCheckpoint &r = Utility::findItem<STREAMER_TYPE_RACE_CP>(static_cast<int>(params[2]));
+			if (r)
 			{
-				if (setCommonIntData(r->second, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
+				if (setCommonIntData(r, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
 				{
 					return result;
 				}
@@ -751,7 +751,7 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 				{
 					case Type:
 					{
-						r->second->type = static_cast<int>(params[4]);
+						r->type = static_cast<int>(params[4]);
 						update = true;
 						break;
 					}
@@ -765,10 +765,10 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 				{
 					for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
 					{
-						if (p->second.visibleRaceCheckpoint == r->first)
+						if (p->second.visibleRaceCheckpoint == r->raceCheckpointId)
 						{
 							ompgdk::DisablePlayerRaceCheckpoint(p->first);
-							p->second.delayedRaceCheckpoint = r->first;
+							p->second.delayedRaceCheckpoint = r->raceCheckpointId;
 						}
 					}
 				}
@@ -782,10 +782,10 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_MAP_ICON:
 		{
-			std::unordered_map<int, Item::SharedMapIcon>::iterator m = core->getData()->mapIcons.find(static_cast<int>(params[2]));
-			if (m != core->getData()->mapIcons.end())
+			const Item::SharedMapIcon &m = Utility::findItem<STREAMER_TYPE_MAP_ICON>(static_cast<int>(params[2]));
+			if (m)
 			{
-				if (setCommonIntData(m->second, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
+				if (setCommonIntData(m, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
 				{
 					return result;
 				}
@@ -793,19 +793,19 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 				{
 					case Color:
 					{
-						m->second->color = static_cast<int>(params[4]);
+						m->color = static_cast<int>(params[4]);
 						update = true;
 						break;
 					}
 					case Style:
 					{
-						m->second->style = static_cast<int>(params[4]);
+						m->style = static_cast<int>(params[4]);
 						update = true;
 						break;
 					}
 					case Type:
 					{
-						m->second->type = static_cast<int>(params[4]);
+						m->type = static_cast<int>(params[4]);
 						update = true;
 						break;
 					}
@@ -817,7 +817,7 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 				}
 				if (update)
 				{
-					Streaming::recreateForViewers<Streaming::MapIconTraits>(m->second);
+					Streaming::recreateForViewers<Streaming::MapIconTraits>(m);
 				}
 				return 1;
 			}
@@ -829,10 +829,10 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_3D_TEXT_LABEL:
 		{
-			std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(static_cast<int>(params[2]));
-			if (t != core->getData()->textLabels.end())
+			const Item::SharedTextLabel &t = Utility::findItem<STREAMER_TYPE_3D_TEXT_LABEL>(static_cast<int>(params[2]));
+			if (t)
 			{
-				if (setCommonIntData(t->second, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
+				if (setCommonIntData(t, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
 				{
 					return result;
 				}
@@ -842,21 +842,21 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 					{
 						if (static_cast<int>(params[4]) != INVALID_PLAYER_ID)
 						{
-							t->second->attach = std::make_shared<Item::TextLabel::Attach>();
-							t->second->attach->player = static_cast<int>(params[4]);
-							t->second->attach->vehicle = INVALID_VEHICLE_ID;
-							core->getStreamer()->attachedTextLabels.insert(t->second);
+							t->attach = std::make_shared<Item::TextLabel::Attach>();
+							t->attach->player = static_cast<int>(params[4]);
+							t->attach->vehicle = INVALID_VEHICLE_ID;
+							core->getStreamer()->attachedTextLabels.insert(t);
 							update = true;
 						}
 						else
 						{
-							if (t->second->attach)
+							if (t->attach)
 							{
-								if (t->second->attach->player != INVALID_PLAYER_ID)
+								if (t->attach->player != INVALID_PLAYER_ID)
 								{
-									t->second->attach.reset();
-									core->getStreamer()->attachedTextLabels.erase(t->second);
-									core->getGrid()->removeTextLabel(t->second, true);
+									t->attach.reset();
+									core->getStreamer()->attachedTextLabels.erase(t);
+									core->getGrid()->removeTextLabel(t, true);
 									update = true;
 								}
 							}
@@ -867,21 +867,21 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 					{
 						if (static_cast<int>(params[4]) != INVALID_VEHICLE_ID)
 						{
-							t->second->attach = std::make_shared<Item::TextLabel::Attach>();
-							t->second->attach->player = INVALID_PLAYER_ID;
-							t->second->attach->vehicle = static_cast<int>(params[4]);
-							core->getStreamer()->attachedTextLabels.insert(t->second);
+							t->attach = std::make_shared<Item::TextLabel::Attach>();
+							t->attach->player = INVALID_PLAYER_ID;
+							t->attach->vehicle = static_cast<int>(params[4]);
+							core->getStreamer()->attachedTextLabels.insert(t);
 							update = true;
 						}
 						else
 						{
-							if (t->second->attach)
+							if (t->attach)
 							{
-								if (t->second->attach->vehicle != INVALID_VEHICLE_ID)
+								if (t->attach->vehicle != INVALID_VEHICLE_ID)
 								{
-									t->second->attach.reset();
-									core->getStreamer()->attachedTextLabels.erase(t->second);
-									core->getGrid()->removeTextLabel(t->second, true);
+									t->attach.reset();
+									core->getStreamer()->attachedTextLabels.erase(t);
+									core->getGrid()->removeTextLabel(t, true);
 									update = true;
 								}
 							}
@@ -890,14 +890,14 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 					}
 					case Color:
 					{
-						t->second->color = static_cast<int>(params[4]);
-						Utility::sendTextLabelText(t->second);
+						t->color = static_cast<int>(params[4]);
+						Utility::sendTextLabelText(t);
 						return 1;
 						break;
 					}
 					case TestLOS:
 					{
-						t->second->testLOS = static_cast<int>(params[4]) != 0;
+						t->testLOS = static_cast<int>(params[4]) != 0;
 						update = true;
 						break;
 					}
@@ -909,14 +909,14 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 				}
 				if (update)
 				{
-					if (t->second->attach)
+					if (t->attach)
 					{
-						if (t->second->position.cwiseAbs().maxCoeff() > 50.0f)
+						if (t->position.cwiseAbs().maxCoeff() > 50.0f)
 						{
-							t->second->position.setZero();
+							t->position.setZero();
 						}
 					}
-					Streaming::recreateForViewers<Streaming::TextLabelTraits>(t->second);
+					Streaming::recreateForViewers<Streaming::TextLabelTraits>(t);
 				}
 				return 1;
 			}
@@ -928,14 +928,14 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_AREA:
 		{
-			std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[2]));
-			if (a != core->getData()->areas.end())
+			const Item::SharedArea &a = Utility::findItem<STREAMER_TYPE_AREA>(static_cast<int>(params[2]));
+			if (a)
 			{
-				if (a->second->attach)
+				if (a->attach)
 				{
-					a->second->attach->sourceKnown = false;
+					a->attach->sourceKnown = false;
 				}
-				if (setCommonIntData(a->second, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
+				if (setCommonIntData(a, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
 				{
 					return result;
 				}
@@ -950,23 +950,23 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 					{
 						if (static_cast<int>(params[4]) != INVALID_PLAYER_ID)
 						{
-							a->second->attach = std::make_shared<Item::Area::Attach>();
-							a->second->attach->object = std::make_tuple(INVALID_STREAMER_ID, STREAMER_OBJECT_TYPE_DYNAMIC, INVALID_PLAYER_ID);
-							a->second->attach->vehicle = INVALID_VEHICLE_ID;
-							a->second->attach->position = a->second->position;
-							a->second->attach->player = static_cast<int>(params[4]);
-							core->getStreamer()->attachedAreas.insert(a->second);
+							a->attach = std::make_shared<Item::Area::Attach>();
+							a->attach->object = std::make_tuple(INVALID_STREAMER_ID, STREAMER_OBJECT_TYPE_DYNAMIC, INVALID_PLAYER_ID);
+							a->attach->vehicle = INVALID_VEHICLE_ID;
+							a->attach->position = a->position;
+							a->attach->player = static_cast<int>(params[4]);
+							core->getStreamer()->attachedAreas.insert(a);
 							return 1;
 						}
 						else
 						{
-							if (a->second->attach)
+							if (a->attach)
 							{
-								if (a->second->attach->player != INVALID_PLAYER_ID)
+								if (a->attach->player != INVALID_PLAYER_ID)
 								{
-									a->second->attach.reset();
-									core->getStreamer()->attachedAreas.erase(a->second);
-									core->getGrid()->removeArea(a->second, true);
+									a->attach.reset();
+									core->getStreamer()->attachedAreas.erase(a);
+									core->getGrid()->removeArea(a, true);
 									return 1;
 								}
 							}
@@ -977,23 +977,23 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 					{
 						if (static_cast<int>(params[4]) != INVALID_VEHICLE_ID)
 						{
-							a->second->attach = std::make_shared<Item::Area::Attach>();
-							a->second->attach->object = std::make_tuple(INVALID_STREAMER_ID, STREAMER_OBJECT_TYPE_DYNAMIC, INVALID_PLAYER_ID);
-							a->second->attach->player = INVALID_PLAYER_ID;
-							a->second->attach->position = a->second->position;
-							a->second->attach->vehicle = static_cast<int>(params[4]);
-							core->getStreamer()->attachedAreas.insert(a->second);
+							a->attach = std::make_shared<Item::Area::Attach>();
+							a->attach->object = std::make_tuple(INVALID_STREAMER_ID, STREAMER_OBJECT_TYPE_DYNAMIC, INVALID_PLAYER_ID);
+							a->attach->player = INVALID_PLAYER_ID;
+							a->attach->position = a->position;
+							a->attach->vehicle = static_cast<int>(params[4]);
+							core->getStreamer()->attachedAreas.insert(a);
 							return 1;
 						}
 						else
 						{
-							if (a->second->attach)
+							if (a->attach)
 							{
-								if (a->second->attach->vehicle != INVALID_VEHICLE_ID)
+								if (a->attach->vehicle != INVALID_VEHICLE_ID)
 								{
-									a->second->attach.reset();
-									core->getStreamer()->attachedAreas.erase(a->second);
-									core->getGrid()->removeArea(a->second, true);
+									a->attach.reset();
+									core->getStreamer()->attachedAreas.erase(a);
+									core->getGrid()->removeArea(a, true);
 									return 1;
 								}
 							}
@@ -1015,10 +1015,10 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_ACTOR:
 		{
-			std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[2]));
-			if (a != core->getData()->actors.end())
+			const Item::SharedActor &a = Utility::findItem<STREAMER_TYPE_ACTOR>(static_cast<int>(params[2]));
+			if (a)
 			{
-				if (setCommonIntData(a->second, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
+				if (setCommonIntData(a, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
 				{
 					return result;
 				}
@@ -1026,13 +1026,13 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 				{
 					case Invulnerable:
 					{
-						a->second->invulnerable = static_cast<int>(params[4]) != 0;
+						a->invulnerable = static_cast<int>(params[4]) != 0;
 						update = true;
 						break;
 					}
 					case ModelId:
 					{
-						a->second->modelId = static_cast<int>(params[4]);
+						a->modelId = static_cast<int>(params[4]);
 						update = true;
 						break;
 					}
@@ -1044,7 +1044,7 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 				}
 				if (update)
 				{
-					Utility::recreateInternalActors(*a->second);
+					Utility::recreateInternalActors(*a);
 				}
 				return 1;
 			}

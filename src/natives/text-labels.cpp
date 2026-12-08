@@ -56,99 +56,99 @@ cell AMX_NATIVE_CALL Natives::IsValidDynamic3DTextLabel(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::GetDynamic3DTextLabelText(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(3);
-	std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(static_cast<int>(params[1]));
-	if (t != core->getData()->textLabels.end())
+	const Item::SharedTextLabel &t = Utility::findItem<STREAMER_TYPE_3D_TEXT_LABEL>(static_cast<int>(params[1]));
+	if (!t)
 	{
-		cell *text = NULL;
-		amx_GetAddr(amx, params[2], &text);
-		amx_SetString(text, t->second->text.c_str(), 0, 0, static_cast<size_t>(params[3]));
-		return 1;
+		return 0;
 	}
-	return 0;
+	cell *text = NULL;
+	amx_GetAddr(amx, params[2], &text);
+	amx_SetString(text, t->text.c_str(), 0, 0, static_cast<size_t>(params[3]));
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::UpdateDynamic3DTextLabelText(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(3);
-	std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(static_cast<int>(params[1]));
-	if (t != core->getData()->textLabels.end())
+	const Item::SharedTextLabel &t = Utility::findItem<STREAMER_TYPE_3D_TEXT_LABEL>(static_cast<int>(params[1]));
+	if (!t)
 	{
-		int newColor = static_cast<int>(params[2]);
-		std::string newText = Utility::convertNativeStringToString(amx, params[3]);
+		return 0;
+	}
+	int newColor = static_cast<int>(params[2]);
+	std::string newText = Utility::convertNativeStringToString(amx, params[3]);
 
-		if (t->second->color == newColor && t->second->text == newText)
-		{
-			return 1;
-		}
-
-		t->second->color = newColor;
-		t->second->text = newText;
-		Utility::sendTextLabelText(t->second);
+	if (t->color == newColor && t->text == newText)
+	{
 		return 1;
 	}
-	return 0;
+
+	t->color = newColor;
+	t->text = newText;
+	Utility::sendTextLabelText(t);
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::UpdateDynamic3DTextLabelLangText(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(3);
-	std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(static_cast<int>(params[1]));
-	if (t != core->getData()->textLabels.end())
+	const Item::SharedTextLabel &t = Utility::findItem<STREAMER_TYPE_3D_TEXT_LABEL>(static_cast<int>(params[1]));
+	if (!t)
 	{
-		int language = static_cast<int>(params[2]);
-		std::string newText = Utility::convertNativeStringToString(amx, params[3]);
+		return 0;
+	}
+	int language = static_cast<int>(params[2]);
+	std::string newText = Utility::convertNativeStringToString(amx, params[3]);
 
-		std::unordered_map<int, std::string>::iterator l = t->second->languageTexts.find(language);
-		if (l != t->second->languageTexts.end() && l->second == newText)
-		{
-			return 1;
-		}
-
-		t->second->languageTexts[language] = newText;
-
-		Utility::forEachPlayerWithLanguage(&Player::internalTextLabels, t->first, language, [&](Player &player, int internalId)
-		{
-			ompgdk::UpdatePlayer3DTextLabelText(player.playerId, internalId, t->second->color, newText.c_str());
-		});
+	std::unordered_map<int, std::string>::iterator l = t->languageTexts.find(language);
+	if (l != t->languageTexts.end() && l->second == newText)
+	{
 		return 1;
 	}
-	return 0;
+
+	t->languageTexts[language] = newText;
+
+	Utility::forEachPlayerWithLanguage(&Player::internalTextLabels, t->textLabelId, language, [&](Player &player, int internalId)
+	{
+		ompgdk::UpdatePlayer3DTextLabelText(player.playerId, internalId, t->color, newText.c_str());
+	});
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::GetDynamic3DTextLabelLangText(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(4);
-	std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(static_cast<int>(params[1]));
-	if (t != core->getData()->textLabels.end())
+	const Item::SharedTextLabel &t = Utility::findItem<STREAMER_TYPE_3D_TEXT_LABEL>(static_cast<int>(params[1]));
+	if (!t)
 	{
-		int language = static_cast<int>(params[2]);
-		cell *text = NULL;
-		amx_GetAddr(amx, params[3], &text);
-		amx_SetString(text, Utility::getTextLabelTextForLanguage(t->second, language).c_str(), 0, 0, static_cast<size_t>(params[4]));
-		return 1;
+		return 0;
 	}
-	return 0;
+	int language = static_cast<int>(params[2]);
+	cell *text = NULL;
+	amx_GetAddr(amx, params[3], &text);
+	amx_SetString(text, Utility::getTextLabelTextForLanguage(t, language).c_str(), 0, 0, static_cast<size_t>(params[4]));
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::RemoveDynamic3DTextLabelLangText(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
-	std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(static_cast<int>(params[1]));
-	if (t != core->getData()->textLabels.end())
+	const Item::SharedTextLabel &t = Utility::findItem<STREAMER_TYPE_3D_TEXT_LABEL>(static_cast<int>(params[1]));
+	if (!t)
 	{
-		int language = static_cast<int>(params[2]);
-		std::unordered_map<int, std::string>::iterator l = t->second->languageTexts.find(language);
-		if (l == t->second->languageTexts.end())
-		{
-			return 0;
-		}
-		t->second->languageTexts.erase(l);
-
-		Utility::forEachPlayerWithLanguage(&Player::internalTextLabels, t->first, language, [&](Player &player, int internalId)
-		{
-			ompgdk::UpdatePlayer3DTextLabelText(player.playerId, internalId, t->second->color, t->second->text.c_str());
-		});
-		return 1;
+		return 0;
 	}
-	return 0;
+	int language = static_cast<int>(params[2]);
+	std::unordered_map<int, std::string>::iterator l = t->languageTexts.find(language);
+	if (l == t->languageTexts.end())
+	{
+		return 0;
+	}
+	t->languageTexts.erase(l);
+
+	Utility::forEachPlayerWithLanguage(&Player::internalTextLabels, t->textLabelId, language, [&](Player &player, int internalId)
+	{
+		ompgdk::UpdatePlayer3DTextLabelText(player.playerId, internalId, t->color, t->text.c_str());
+	});
+	return 1;
 }

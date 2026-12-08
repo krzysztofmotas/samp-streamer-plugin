@@ -18,6 +18,7 @@
 
 #include "streamer.h"
 #include "core.h"
+#include "utility/item-lookup.h"
 #include "profiler.h"
 #include "streaming/conditions.h"
 #include "streaming/item-traits.h"
@@ -437,8 +438,8 @@ void Streamer::executeCallbacks()
 		std::swap(objectMoveCallbacks, callbacks);
 		for (std::vector<int>::const_iterator c = callbacks.begin(); c != callbacks.end(); ++c)
 		{
-			std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(*c);
-			if (o != core->getData()->objects.end())
+			const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(*c);
+			if (o)
 			{
 				for (std::set<AMX*>::iterator i = core->getData()->interfaces.begin(); i != core->getData()->interfaces.end(); ++i)
 				{
@@ -634,18 +635,18 @@ void Streamer::processAreas(Player &player, const std::vector<SharedCell> &cells
 	pendingAreaIds.assign(player.internalAreas.begin(), player.internalAreas.end());
 	for (std::vector<int>::const_iterator i = pendingAreaIds.begin(); i != pendingAreaIds.end(); ++i)
 	{
-		std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(*i);
-		if (a == core->getData()->areas.end())
+		const Item::SharedArea &a = Utility::findItem<STREAMER_TYPE_AREA>(*i);
+		if (!a)
 		{
 			continue;
 		}
-		const Cell *areaCell = a->second->cell.get();
+		const Cell *areaCell = a->cell.get();
 		const bool inCells = !areaCell || std::find_if(cells.begin(), cells.end(), [areaCell](const SharedCell &cell) { return cell.get() == areaCell; }) != cells.end();
-		if (inCells && Utility::isPointInAreaBounds(player.position, *a->second))
+		if (inCells && Utility::isPointInAreaBounds(player.position, *a))
 		{
 			continue;
 		}
-		processPlayerArea(player, a->second, state);
+		processPlayerArea(player, a, state);
 	}
 }
 
@@ -776,13 +777,13 @@ static bool readAreaAttachSource(Streaming::AttachmentCache &cache, const Item::
 			}
 			case STREAMER_OBJECT_TYPE_DYNAMIC:
 			{
-				std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(std::get<0>(attach.object));
-				if (o == core->getData()->objects.end())
+				const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(std::get<0>(attach.object));
+				if (!o)
 				{
 					return false;
 				}
-				location = o->second->position;
-				orientation = needsOrientation ? o->second->rotation : Eigen::Vector3f(Eigen::Vector3f::Zero());
+				location = o->position;
+				orientation = needsOrientation ? o->rotation : Eigen::Vector3f(Eigen::Vector3f::Zero());
 				return true;
 			}
 		}
@@ -1002,17 +1003,17 @@ void Streamer::processAttachedObjects()
 				object->attach->position.fill(std::numeric_limits<float>::infinity());
 				return;
 			}
-			std::unordered_map<int, Item::SharedObject>::iterator parent = core->getData()->objects.find(object->attach->object);
-			if (parent == core->getData()->objects.end())
+			const Item::SharedObject &parent = Utility::findItem<STREAMER_TYPE_OBJECT>(object->attach->object);
+			if (!parent)
 			{
 				object->attach->position.fill(std::numeric_limits<float>::infinity());
 				return;
 			}
 			const Eigen::Vector3f previousPosition = object->attach->position;
-			object->attach->position = parent->second->position;
-			if (object->attach->worlds != parent->second->worlds)
+			object->attach->position = parent->position;
+			if (object->attach->worlds != parent->worlds)
 			{
-				object->attach->worlds = parent->second->worlds;
+				object->attach->worlds = parent->worlds;
 			}
 			if (object->cell && !object->attach->position.isApprox(previousPosition))
 			{

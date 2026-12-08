@@ -55,102 +55,102 @@ cell AMX_NATIVE_CALL Natives::IsValidDynamicObject(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::GetDynamicObjectPos(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(4);
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		if (o->second->move)
-		{
-			core->getStreamer()->processActiveItems();
-		}
-		Utility::storeFloatInNative(amx, params[2], o->second->position[0]);
-		Utility::storeFloatInNative(amx, params[3], o->second->position[1]);
-		Utility::storeFloatInNative(amx, params[4], o->second->position[2]);
-		return 1;
+		return 0;
 	}
-	return 0;
+	if (o->move)
+	{
+		core->getStreamer()->processActiveItems();
+	}
+	Utility::storeFloatInNative(amx, params[2], o->position[0]);
+	Utility::storeFloatInNative(amx, params[3], o->position[1]);
+	Utility::storeFloatInNative(amx, params[4], o->position[2]);
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::SetDynamicObjectPos(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(4);
 	ScopedItemSummaryRefresh summaryRefresh(STREAMER_TYPE_OBJECT, static_cast<int>(params[1]));
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		Utility::setObjectPosition(o->second, Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4])));
-		return 1;
+		return 0;
 	}
-	return 0;
+	Utility::setObjectPosition(o, Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4])));
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::GetDynamicObjectRot(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(4);
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		if (o->second->move)
-		{
-			core->getStreamer()->processActiveItems();
-		}
-		Utility::storeFloatInNative(amx, params[2], o->second->rotation[0]);
-		Utility::storeFloatInNative(amx, params[3], o->second->rotation[1]);
-		Utility::storeFloatInNative(amx, params[4], o->second->rotation[2]);
-		return 1;
+		return 0;
 	}
-	return 0;
+	if (o->move)
+	{
+		core->getStreamer()->processActiveItems();
+	}
+	Utility::storeFloatInNative(amx, params[2], o->rotation[0]);
+	Utility::storeFloatInNative(amx, params[3], o->rotation[1]);
+	Utility::storeFloatInNative(amx, params[4], o->rotation[2]);
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::SetDynamicObjectRot(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(4);
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		o->second->rotation = Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4]));
-		Utility::sendObjectRotation(*o->second);
-		if (o->second->move)
-		{
-			if ((std::get<0>(o->second->move->rotation).maxCoeff() + 1000.0f) > std::numeric_limits<float>::epsilon())
-			{
-				std::get<1>(o->second->move->rotation) = o->second->rotation;
-				std::get<2>(o->second->move->rotation) = (std::get<0>(o->second->move->rotation) - o->second->rotation) / static_cast<float>(o->second->move->duration);
-			}
-		}
-		return 1;
+		return 0;
 	}
-	return 0;
+	o->rotation = Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4]));
+	Utility::sendObjectRotation(*o);
+	if (o->move)
+	{
+		if ((std::get<0>(o->move->rotation).maxCoeff() + 1000.0f) > std::numeric_limits<float>::epsilon())
+		{
+			std::get<1>(o->move->rotation) = o->rotation;
+			std::get<2>(o->move->rotation) = (std::get<0>(o->move->rotation) - o->rotation) / static_cast<float>(o->move->duration);
+		}
+	}
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::GetDynamicObjectNoCameraCol(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		return o->second->noCameraCollision != 0;
+		return 0;
 	}
-	return 0;
+	return o->noCameraCollision != 0;
 }
 
 cell AMX_NATIVE_CALL Natives::SetDynamicObjectNoCameraCol(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		o->second->noCameraCollision = true;
-		for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-		{
-			std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->first);
-			if (i != p->second.internalObjects.end())
-			{
-				ompgdk::SetPlayerObjectNoCameraCol(p->first, i->second);
-			}
-		}
-		return 1;
+		return 0;
 	}
-	return 0;
+	o->noCameraCollision = true;
+	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
+	{
+		std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->objectId);
+		if (i != p->second.internalObjects.end())
+		{
+			ompgdk::SetPlayerObjectNoCameraCol(p->first, i->second);
+		}
+	}
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::MoveDynamicObject(AMX *amx, cell *params)
@@ -161,74 +161,75 @@ cell AMX_NATIVE_CALL Natives::MoveDynamicObject(AMX *amx, cell *params)
 	{
 		return 0;
 	}
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		if (o->second->attach)
+		return 0;
+	}
+	if (o->attach)
+	{
+		Utility::logError("MoveDynamicObject: Object is currently attached and cannot be moved.");
+		return 0;
+	}
+	Eigen::Vector3f position(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4]));
+	Eigen::Vector3f rotation(amx_ctof(params[6]), amx_ctof(params[7]), amx_ctof(params[8]));
+	o->move = std::make_shared<Item::Object::Move>();
+	o->move->duration = static_cast<int>((static_cast<float>(boost::geometry::distance(position, o->position) / amx_ctof(params[5])) * 1000.0f));
+	std::get<0>(o->move->position) = position;
+	std::get<1>(o->move->position) = o->position;
+	std::get<2>(o->move->position) = (position - o->position) / static_cast<float>(o->move->duration);
+	std::get<0>(o->move->rotation) = rotation;
+	if ((std::get<0>(o->move->rotation).maxCoeff() + 1000.0f) > std::numeric_limits<float>::epsilon())
+	{
+		std::get<1>(o->move->rotation) = o->rotation;
+		std::get<2>(o->move->rotation) = (rotation - o->rotation) / static_cast<float>(o->move->duration);
+	}
+	o->move->speed = amx_ctof(params[5]);
+	o->move->time = std::chrono::steady_clock::now();
+	const bool rotating = (std::get<0>(o->move->rotation).maxCoeff() + 1000.0f) > std::numeric_limits<float>::epsilon();
+	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
+	{
+		std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->objectId);
+		if (i != p->second.internalObjects.end())
 		{
-			Utility::logError("MoveDynamicObject: Object is currently attached and cannot be moved.");
-			return 0;
-		}
-		Eigen::Vector3f position(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4]));
-		Eigen::Vector3f rotation(amx_ctof(params[6]), amx_ctof(params[7]), amx_ctof(params[8]));
-		o->second->move = std::make_shared<Item::Object::Move>();
-		o->second->move->duration = static_cast<int>((static_cast<float>(boost::geometry::distance(position, o->second->position) / amx_ctof(params[5])) * 1000.0f));
-		std::get<0>(o->second->move->position) = position;
-		std::get<1>(o->second->move->position) = o->second->position;
-		std::get<2>(o->second->move->position) = (position - o->second->position) / static_cast<float>(o->second->move->duration);
-		std::get<0>(o->second->move->rotation) = rotation;
-		if ((std::get<0>(o->second->move->rotation).maxCoeff() + 1000.0f) > std::numeric_limits<float>::epsilon())
-		{
-			std::get<1>(o->second->move->rotation) = o->second->rotation;
-			std::get<2>(o->second->move->rotation) = (rotation - o->second->rotation) / static_cast<float>(o->second->move->duration);
-		}
-		o->second->move->speed = amx_ctof(params[5]);
-		o->second->move->time = std::chrono::steady_clock::now();
-		const bool rotating = (std::get<0>(o->second->move->rotation).maxCoeff() + 1000.0f) > std::numeric_limits<float>::epsilon();
-		for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-		{
-			std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->first);
-			if (i != p->second.internalObjects.end())
+			if (o->unreliableUpdates)
 			{
-				if (o->second->unreliableUpdates)
-				{
-					core->getUnreliableUpdates()->begin(p->first, true);
-				}
-				ompgdk::StopPlayerObject(p->first, i->second);
-				ompgdk::MovePlayerObject(p->first, i->second, std::get<0>(o->second->move->position)[0], std::get<0>(o->second->move->position)[1], std::get<0>(o->second->move->position)[2], o->second->move->speed, std::get<0>(o->second->move->rotation)[0], std::get<0>(o->second->move->rotation)[1], std::get<0>(o->second->move->rotation)[2]);
-				if (o->second->unreliableUpdates)
-				{
-					core->getUnreliableUpdates()->finishMove(p->second, o->first, rotating);
-				}
+				core->getUnreliableUpdates()->begin(p->first, true);
+			}
+			ompgdk::StopPlayerObject(p->first, i->second);
+			ompgdk::MovePlayerObject(p->first, i->second, std::get<0>(o->move->position)[0], std::get<0>(o->move->position)[1], std::get<0>(o->move->position)[2], o->move->speed, std::get<0>(o->move->rotation)[0], std::get<0>(o->move->rotation)[1], std::get<0>(o->move->rotation)[2]);
+			if (o->unreliableUpdates)
+			{
+				core->getUnreliableUpdates()->finishMove(p->second, o->objectId, rotating);
 			}
 		}
-		core->getStreamer()->movingObjects.insert(o->second);
-		return static_cast<cell>(o->second->move->duration);
 	}
-	return 0;
+	core->getStreamer()->movingObjects.insert(o);
+	return static_cast<cell>(o->move->duration);
 }
 
 cell AMX_NATIVE_CALL Natives::StopDynamicObject(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
 	ScopedItemSummaryRefresh summaryRefresh(STREAMER_TYPE_OBJECT, static_cast<int>(params[1]));
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		if (o->second->move)
+		return 0;
+	}
+	if (o->move)
+	{
+		for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
 		{
-			for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
+			std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->objectId);
+			if (i != p->second.internalObjects.end())
 			{
-				std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->first);
-				if (i != p->second.internalObjects.end())
-				{
-					ompgdk::StopPlayerObject(p->first, i->second);
-				}
+				ompgdk::StopPlayerObject(p->first, i->second);
 			}
-			o->second->move.reset();
-			core->getStreamer()->movingObjects.erase(o->second);
-			return 1;
 		}
+		o->move.reset();
+		core->getStreamer()->movingObjects.erase(o);
+		return 1;
 	}
 	return 0;
 }
@@ -236,13 +237,14 @@ cell AMX_NATIVE_CALL Natives::StopDynamicObject(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::IsDynamicObjectMoving(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		if (o->second->move)
-		{
-			return 1;
-		}
+		return 0;
+	}
+	if (o->move)
+	{
+		return 1;
 	}
 	return 0;
 }
@@ -250,21 +252,21 @@ cell AMX_NATIVE_CALL Natives::IsDynamicObjectMoving(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::AttachCameraToDynamicObject(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
-	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
-	if (p != core->getData()->players.end())
+	Player *p = Utility::findPlayer(static_cast<int>(params[1]));
+	if (p)
 	{
 		int internalId = INVALID_OBJECT_ID;
-		std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(static_cast<int>(params[2]));
-		if (i == p->second.internalObjects.end())
+		std::unordered_map<int, int>::iterator i = p->internalObjects.find(static_cast<int>(params[2]));
+		if (i == p->internalObjects.end())
 		{
-			std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[2]));
-			if (o != core->getData()->objects.end())
+			const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[2]));
+			if (o)
 			{
-				p->second.position = Eigen::Vector3f(o->second->position[0], o->second->position[1], o->second->position[2]);
-				core->getStreamer()->startManualUpdate(p->second, STREAMER_TYPE_OBJECT);
+				p->position = Eigen::Vector3f(o->position[0], o->position[1], o->position[2]);
+				core->getStreamer()->startManualUpdate(*p, STREAMER_TYPE_OBJECT);
 			}
-			std::unordered_map<int, int>::iterator j = p->second.internalObjects.find(static_cast<int>(params[2]));
-			if (j != p->second.internalObjects.end())
+			std::unordered_map<int, int>::iterator j = p->internalObjects.find(static_cast<int>(params[2]));
+			if (j != p->internalObjects.end())
 			{
 				internalId = j->second;
 			}
@@ -275,7 +277,7 @@ cell AMX_NATIVE_CALL Natives::AttachCameraToDynamicObject(AMX *amx, cell *params
 		}
 		if (internalId != INVALID_OBJECT_ID)
 		{
-			ompgdk::AttachCameraToPlayerObject(p->first, internalId);
+			ompgdk::AttachCameraToPlayerObject(p->playerId, internalId);
 			return 1;
 		}
 	}
@@ -286,45 +288,45 @@ cell AMX_NATIVE_CALL Natives::AttachDynamicObjectToObject(AMX *amx, cell *params
 {
 	CHECK_PARAMS(9);
 	ScopedItemSummaryRefresh summaryRefresh(STREAMER_TYPE_OBJECT, static_cast<int>(params[1]));
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (o)
 	{
-		if (o->second->move)
+		if (o->move)
 		{
 			Utility::logError("AttachDynamicObjectToObject: Object is currently moving and must be stopped first.");
 			return 0;
 		}
-		o->second->attach = std::make_shared<Item::Object::Attach>();
-		o->second->attach->player = INVALID_PLAYER_ID;
-		o->second->attach->vehicle = INVALID_VEHICLE_ID;
-		o->second->attach->object = static_cast<int>(params[2]);
-		o->second->attach->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
-		o->second->attach->rotation = Eigen::Vector3f(amx_ctof(params[6]), amx_ctof(params[7]), amx_ctof(params[8]));
-		o->second->attach->syncRotation = static_cast<int>(params[9]) != 0;
+		o->attach = std::make_shared<Item::Object::Attach>();
+		o->attach->player = INVALID_PLAYER_ID;
+		o->attach->vehicle = INVALID_VEHICLE_ID;
+		o->attach->object = static_cast<int>(params[2]);
+		o->attach->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
+		o->attach->rotation = Eigen::Vector3f(amx_ctof(params[6]), amx_ctof(params[7]), amx_ctof(params[8]));
+		o->attach->syncRotation = static_cast<int>(params[9]) != 0;
 		for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
 		{
-			std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->first);
+			std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->objectId);
 			if (i != p->second.internalObjects.end())
 			{
-				std::unordered_map<int, int>::iterator j = p->second.internalObjects.find(o->second->attach->object);
+				std::unordered_map<int, int>::iterator j = p->second.internalObjects.find(o->attach->object);
 				if (j != p->second.internalObjects.end())
 				{
-					ompgdk::AttachPlayerObjectToObject(p->first, i->second, j->second, o->second->attach->positionOffset[0], o->second->attach->positionOffset[1], o->second->attach->positionOffset[2], o->second->attach->rotation[0], o->second->attach->rotation[1], o->second->attach->rotation[2], o->second->attach->syncRotation);
-					Streaming::ObjectTraits::sendMaterials(p->second, i->second, *o->second);
+					ompgdk::AttachPlayerObjectToObject(p->first, i->second, j->second, o->attach->positionOffset[0], o->attach->positionOffset[1], o->attach->positionOffset[2], o->attach->rotation[0], o->attach->rotation[1], o->attach->rotation[2], o->attach->syncRotation);
+					Streaming::ObjectTraits::sendMaterials(p->second, i->second, *o);
 				}
 			}
 		}
 		if (static_cast<int>(params[2]) != INVALID_STREAMER_ID)
 		{
-			Utility::extendAttachedObjectStreamDistance(*o->second);
-			core->getStreamer()->attachedObjects.insert(o->second);
+			Utility::extendAttachedObjectStreamDistance(*o);
+			core->getStreamer()->attachedObjects.insert(o);
 		}
 		else
 		{
-			Utility::restoreObjectStreamDistance(*o->second);
-			o->second->attach.reset();
-			core->getStreamer()->attachedObjects.erase(o->second);
-			core->getGrid()->removeObject(o->second, true);
+			Utility::restoreObjectStreamDistance(*o);
+			o->attach.reset();
+			core->getStreamer()->attachedObjects.erase(o);
+			core->getGrid()->removeObject(o, true);
 		}
 		return 1;
 	}
@@ -335,38 +337,38 @@ cell AMX_NATIVE_CALL Natives::AttachDynamicObjectToPlayer(AMX *amx, cell *params
 {
 	CHECK_PARAMS(8);
 	ScopedItemSummaryRefresh summaryRefresh(STREAMER_TYPE_OBJECT, static_cast<int>(params[1]));
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (o)
 	{
-		if (o->second->move)
+		if (o->move)
 		{
 			Utility::logError("AttachDynamicObjectToPlayer: Object is currently moving and must be stopped first.");
 			return 0;
 		}
-		o->second->attach = std::make_shared<Item::Object::Attach>();
-		o->second->attach->object = INVALID_STREAMER_ID;
-		o->second->attach->vehicle = INVALID_VEHICLE_ID;
-		o->second->attach->player = static_cast<int>(params[2]);
-		o->second->attach->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
-		o->second->attach->rotation = Eigen::Vector3f(amx_ctof(params[6]), amx_ctof(params[7]), amx_ctof(params[8]));
+		o->attach = std::make_shared<Item::Object::Attach>();
+		o->attach->object = INVALID_STREAMER_ID;
+		o->attach->vehicle = INVALID_VEHICLE_ID;
+		o->attach->player = static_cast<int>(params[2]);
+		o->attach->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
+		o->attach->rotation = Eigen::Vector3f(amx_ctof(params[6]), amx_ctof(params[7]), amx_ctof(params[8]));
 		for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
 		{
-			std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->first);
+			std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->objectId);
 			if (i != p->second.internalObjects.end())
 			{
-				ompgdk::AttachPlayerObjectToPlayer(p->first, i->second, o->second->attach->player, o->second->attach->positionOffset[0], o->second->attach->positionOffset[1], o->second->attach->positionOffset[2], o->second->attach->rotation[0], o->second->attach->rotation[1], o->second->attach->rotation[2]);
-				Streaming::ObjectTraits::sendMaterials(p->second, i->second, *o->second);
+				ompgdk::AttachPlayerObjectToPlayer(p->first, i->second, o->attach->player, o->attach->positionOffset[0], o->attach->positionOffset[1], o->attach->positionOffset[2], o->attach->rotation[0], o->attach->rotation[1], o->attach->rotation[2]);
+				Streaming::ObjectTraits::sendMaterials(p->second, i->second, *o);
 			}
 		}
 		if (static_cast<int>(params[2]) != INVALID_PLAYER_ID)
 		{
-			core->getStreamer()->attachedObjects.insert(o->second);
+			core->getStreamer()->attachedObjects.insert(o);
 		}
 		else
 		{
-			o->second->attach.reset();
-			core->getStreamer()->attachedObjects.erase(o->second);
-			core->getGrid()->removeObject(o->second, true);
+			o->attach.reset();
+			core->getStreamer()->attachedObjects.erase(o);
+			core->getGrid()->removeObject(o, true);
 		}
 		return 1;
 	}
@@ -377,38 +379,38 @@ cell AMX_NATIVE_CALL Natives::AttachDynamicObjectToVehicle(AMX *amx, cell *param
 {
 	CHECK_PARAMS(8);
 	ScopedItemSummaryRefresh summaryRefresh(STREAMER_TYPE_OBJECT, static_cast<int>(params[1]));
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (o)
 	{
-		if (o->second->move)
+		if (o->move)
 		{
 			Utility::logError("AttachDynamicObjectToVehicle: Object is currently moving and must be stopped first.");
 			return 0;
 		}
-		o->second->attach = std::make_shared<Item::Object::Attach>();
-		o->second->attach->object = INVALID_STREAMER_ID;
-		o->second->attach->player = INVALID_PLAYER_ID;
-		o->second->attach->vehicle = static_cast<int>(params[2]);
-		o->second->attach->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
-		o->second->attach->rotation = Eigen::Vector3f(amx_ctof(params[6]), amx_ctof(params[7]), amx_ctof(params[8]));
+		o->attach = std::make_shared<Item::Object::Attach>();
+		o->attach->object = INVALID_STREAMER_ID;
+		o->attach->player = INVALID_PLAYER_ID;
+		o->attach->vehicle = static_cast<int>(params[2]);
+		o->attach->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
+		o->attach->rotation = Eigen::Vector3f(amx_ctof(params[6]), amx_ctof(params[7]), amx_ctof(params[8]));
 		for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
 		{
-			std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->first);
+			std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->objectId);
 			if (i != p->second.internalObjects.end())
 			{
-				ompgdk::AttachPlayerObjectToVehicle(p->first, i->second, o->second->attach->vehicle, o->second->attach->positionOffset[0], o->second->attach->positionOffset[1], o->second->attach->positionOffset[2], o->second->attach->rotation[0], o->second->attach->rotation[1], o->second->attach->rotation[2]);
-				Streaming::ObjectTraits::sendMaterials(p->second, i->second, *o->second);
+				ompgdk::AttachPlayerObjectToVehicle(p->first, i->second, o->attach->vehicle, o->attach->positionOffset[0], o->attach->positionOffset[1], o->attach->positionOffset[2], o->attach->rotation[0], o->attach->rotation[1], o->attach->rotation[2]);
+				Streaming::ObjectTraits::sendMaterials(p->second, i->second, *o);
 			}
 		}
 		if (static_cast<int>(params[2]) != INVALID_VEHICLE_ID)
 		{
-			core->getStreamer()->attachedObjects.insert(o->second);
+			core->getStreamer()->attachedObjects.insert(o);
 		}
 		else
 		{
-			o->second->attach.reset();
-			core->getStreamer()->attachedObjects.erase(o->second);
-			core->getGrid()->removeObject(o->second, true);
+			o->attach.reset();
+			core->getStreamer()->attachedObjects.erase(o);
+			core->getGrid()->removeObject(o, true);
 		}
 		return 1;
 	}
@@ -419,26 +421,26 @@ cell AMX_NATIVE_CALL Natives::EditDynamicObject(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
 	ScopedItemSummaryRefresh summaryRefresh(STREAMER_TYPE_OBJECT, static_cast<int>(params[2]));
-	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
-	if (p != core->getData()->players.end())
+	Player *p = Utility::findPlayer(static_cast<int>(params[1]));
+	if (p)
 	{
 		int internalId = INVALID_OBJECT_ID;
-		std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(static_cast<int>(params[2]));
-		if (i == p->second.internalObjects.end())
+		std::unordered_map<int, int>::iterator i = p->internalObjects.find(static_cast<int>(params[2]));
+		if (i == p->internalObjects.end())
 		{
-			std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[2]));
-			if (o != core->getData()->objects.end())
+			const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[2]));
+			if (o)
 			{
-				if (o->second->comparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF && o->second->originalComparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
+				if (o->comparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF && o->originalComparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
 				{
-					o->second->originalComparableStreamDistance = o->second->comparableStreamDistance;
-					o->second->comparableStreamDistance = -1.0f;
+					o->originalComparableStreamDistance = o->comparableStreamDistance;
+					o->comparableStreamDistance = -1.0f;
 				}
-				p->second.position = Eigen::Vector3f(o->second->position[0], o->second->position[1], o->second->position[2]);
-				core->getStreamer()->startManualUpdate(p->second, STREAMER_TYPE_OBJECT);
+				p->position = Eigen::Vector3f(o->position[0], o->position[1], o->position[2]);
+				core->getStreamer()->startManualUpdate(*p, STREAMER_TYPE_OBJECT);
 			}
-			std::unordered_map<int, int>::iterator j = p->second.internalObjects.find(static_cast<int>(params[2]));
-			if (j != p->second.internalObjects.end())
+			std::unordered_map<int, int>::iterator j = p->internalObjects.find(static_cast<int>(params[2]));
+			if (j != p->internalObjects.end())
 			{
 				internalId = j->second;
 			}
@@ -449,7 +451,7 @@ cell AMX_NATIVE_CALL Natives::EditDynamicObject(AMX *amx, cell *params)
 		}
 		if (internalId != INVALID_OBJECT_ID)
 		{
-			ompgdk::EditPlayerObject(p->first, internalId);
+			ompgdk::EditPlayerObject(p->playerId, internalId);
 			return 1;
 		}
 	}
@@ -459,16 +461,17 @@ cell AMX_NATIVE_CALL Natives::EditDynamicObject(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::IsDynamicObjectMaterialUsed(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		std::unordered_map<int, Item::Object::Material>::iterator m = o->second->materials.find(static_cast<int>(params[2]));
-		if (m != o->second->materials.end())
+		return 0;
+	}
+	std::unordered_map<int, Item::Object::Material>::iterator m = o->materials.find(static_cast<int>(params[2]));
+	if (m != o->materials.end())
+	{
+		if (m->second.main)
 		{
-			if (m->second.main)
-			{
-				return 1;
-			}
+			return 1;
 		}
 	}
 	return 0;
@@ -477,24 +480,25 @@ cell AMX_NATIVE_CALL Natives::IsDynamicObjectMaterialUsed(AMX *amx, cell *params
 cell AMX_NATIVE_CALL Natives::RemoveDynamicObjectMaterial(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		std::unordered_map<int, Item::Object::Material>::iterator m = o->second->materials.find(static_cast<int>(params[2]));
-		if (m != o->second->materials.end())
+		return 0;
+	}
+	std::unordered_map<int, Item::Object::Material>::iterator m = o->materials.find(static_cast<int>(params[2]));
+	if (m != o->materials.end())
+	{
+		if (!m->second.main)
 		{
-			if (!m->second.main)
-			{
-				return 1;
-			}
-			m->second.main.reset();
-			if (!m->second.text)
-			{
-				o->second->materials.erase(m);
-			}
-			Streaming::recreateForViewers<Streaming::ObjectTraits>(o->second);
 			return 1;
 		}
+		m->second.main.reset();
+		if (!m->second.text)
+		{
+			o->materials.erase(m);
+		}
+		Streaming::recreateForViewers<Streaming::ObjectTraits>(o);
+		return 1;
 	}
 	return 0;
 }
@@ -502,20 +506,21 @@ cell AMX_NATIVE_CALL Natives::RemoveDynamicObjectMaterial(AMX *amx, cell *params
 cell AMX_NATIVE_CALL Natives::GetDynamicObjectMaterial(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(8);
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		std::unordered_map<int, Item::Object::Material>::iterator m = o->second->materials.find(static_cast<int>(params[2]));
-		if (m != o->second->materials.end())
+		return 0;
+	}
+	std::unordered_map<int, Item::Object::Material>::iterator m = o->materials.find(static_cast<int>(params[2]));
+	if (m != o->materials.end())
+	{
+		if (m->second.main)
 		{
-			if (m->second.main)
-			{
-				Utility::storeIntegerInNative(amx, params[3], m->second.main->modelId);
-				Utility::convertStringToNativeString(amx, params[4], params[7], m->second.main->txdFileName);
-				Utility::convertStringToNativeString(amx, params[5], params[8], m->second.main->textureName);
-				Utility::storeIntegerInNative(amx, params[6], m->second.main->materialColor);
-				return 1;
-			}
+			Utility::storeIntegerInNative(amx, params[3], m->second.main->modelId);
+			Utility::convertStringToNativeString(amx, params[4], params[7], m->second.main->txdFileName);
+			Utility::convertStringToNativeString(amx, params[5], params[8], m->second.main->textureName);
+			Utility::storeIntegerInNative(amx, params[6], m->second.main->materialColor);
+			return 1;
 		}
 	}
 	return 0;
@@ -524,42 +529,43 @@ cell AMX_NATIVE_CALL Natives::GetDynamicObjectMaterial(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::SetDynamicObjectMaterial(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(6);
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		int index = static_cast<int>(params[2]);
-		o->second->materials[index].main = std::make_shared<Item::Object::Material::Main>();
-		o->second->materials[index].main->modelId = static_cast<int>(params[3]);
-		o->second->materials[index].main->txdFileName = Utility::convertNativeStringToString(amx, params[4]);
-		o->second->materials[index].main->textureName = Utility::convertNativeStringToString(amx, params[5]);
-		o->second->materials[index].main->materialColor = static_cast<int>(params[6]);
-		for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-		{
-			std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->first);
-			if (i != p->second.internalObjects.end())
-			{
-				ompgdk::SetPlayerObjectMaterial(p->first, i->second, index, o->second->materials[index].main->modelId, o->second->materials[index].main->txdFileName.c_str(), o->second->materials[index].main->textureName.c_str(), o->second->materials[index].main->materialColor);
-			}
-		}
-		o->second->materials[index].text.reset();
-		return 1;
+		return 0;
 	}
-	return 0;
+	int index = static_cast<int>(params[2]);
+	o->materials[index].main = std::make_shared<Item::Object::Material::Main>();
+	o->materials[index].main->modelId = static_cast<int>(params[3]);
+	o->materials[index].main->txdFileName = Utility::convertNativeStringToString(amx, params[4]);
+	o->materials[index].main->textureName = Utility::convertNativeStringToString(amx, params[5]);
+	o->materials[index].main->materialColor = static_cast<int>(params[6]);
+	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
+	{
+		std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->objectId);
+		if (i != p->second.internalObjects.end())
+		{
+			ompgdk::SetPlayerObjectMaterial(p->first, i->second, index, o->materials[index].main->modelId, o->materials[index].main->txdFileName.c_str(), o->materials[index].main->textureName.c_str(), o->materials[index].main->materialColor);
+		}
+	}
+	o->materials[index].text.reset();
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::IsDynamicObjectMaterialTextUsed(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		std::unordered_map<int, Item::Object::Material>::iterator m = o->second->materials.find(static_cast<int>(params[2]));
-		if (m != o->second->materials.end())
+		return 0;
+	}
+	std::unordered_map<int, Item::Object::Material>::iterator m = o->materials.find(static_cast<int>(params[2]));
+	if (m != o->materials.end())
+	{
+		if (m->second.text)
 		{
-			if (m->second.text)
-			{
-				return 1;
-			}
+			return 1;
 		}
 	}
 	return 0;
@@ -568,24 +574,25 @@ cell AMX_NATIVE_CALL Natives::IsDynamicObjectMaterialTextUsed(AMX *amx, cell *pa
 cell AMX_NATIVE_CALL Natives::RemoveDynamicObjectMaterialText(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		std::unordered_map<int, Item::Object::Material>::iterator m = o->second->materials.find(static_cast<int>(params[2]));
-		if (m != o->second->materials.end())
+		return 0;
+	}
+	std::unordered_map<int, Item::Object::Material>::iterator m = o->materials.find(static_cast<int>(params[2]));
+	if (m != o->materials.end())
+	{
+		if (!m->second.text)
 		{
-			if (!m->second.text)
-			{
-				return 1;
-			}
-			m->second.text.reset();
-			if (!m->second.main)
-			{
-				o->second->materials.erase(m);
-			}
-			Streaming::recreateForViewers<Streaming::ObjectTraits>(o->second);
 			return 1;
 		}
+		m->second.text.reset();
+		if (!m->second.main)
+		{
+			o->materials.erase(m);
+		}
+		Streaming::recreateForViewers<Streaming::ObjectTraits>(o);
+		return 1;
 	}
 	return 0;
 }
@@ -593,24 +600,25 @@ cell AMX_NATIVE_CALL Natives::RemoveDynamicObjectMaterialText(AMX *amx, cell *pa
 cell AMX_NATIVE_CALL Natives::GetDynamicObjectMaterialText(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(12);
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		std::unordered_map<int, Item::Object::Material>::iterator m = o->second->materials.find(static_cast<int>(params[2]));
-		if (m != o->second->materials.end())
+		return 0;
+	}
+	std::unordered_map<int, Item::Object::Material>::iterator m = o->materials.find(static_cast<int>(params[2]));
+	if (m != o->materials.end())
+	{
+		if (m->second.text)
 		{
-			if (m->second.text)
-			{
-				Utility::convertStringToNativeString(amx, params[3], params[11], m->second.text->materialText);
-				Utility::storeIntegerInNative(amx, params[4], m->second.text->materialSize);
-				Utility::convertStringToNativeString(amx, params[5], params[12], m->second.text->fontFace);
-				Utility::storeIntegerInNative(amx, params[6], m->second.text->fontSize);
-				Utility::storeIntegerInNative(amx, params[7], m->second.text->bold != 0);
-				Utility::storeIntegerInNative(amx, params[8], m->second.text->fontColor);
-				Utility::storeIntegerInNative(amx, params[9], m->second.text->backColor);
-				Utility::storeIntegerInNative(amx, params[10], m->second.text->textAlignment);
-				return 1;
-			}
+			Utility::convertStringToNativeString(amx, params[3], params[11], m->second.text->materialText);
+			Utility::storeIntegerInNative(amx, params[4], m->second.text->materialSize);
+			Utility::convertStringToNativeString(amx, params[5], params[12], m->second.text->fontFace);
+			Utility::storeIntegerInNative(amx, params[6], m->second.text->fontSize);
+			Utility::storeIntegerInNative(amx, params[7], m->second.text->bold != 0);
+			Utility::storeIntegerInNative(amx, params[8], m->second.text->fontColor);
+			Utility::storeIntegerInNative(amx, params[9], m->second.text->backColor);
+			Utility::storeIntegerInNative(amx, params[10], m->second.text->textAlignment);
+			return 1;
 		}
 	}
 	return 0;
@@ -619,125 +627,126 @@ cell AMX_NATIVE_CALL Natives::GetDynamicObjectMaterialText(AMX *amx, cell *param
 cell AMX_NATIVE_CALL Natives::SetDynamicObjectMaterialText(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(10);
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		int index = static_cast<int>(params[2]);
-		if (!o->second->materials[index].text)
-		{
-			o->second->materials[index].text = std::make_shared<Item::Object::Material::Text>();
-		}
-		o->second->materials[index].text->materialText = Utility::convertNativeStringToString(amx, params[3]);
-		o->second->materials[index].text->materialSize = static_cast<int>(params[4]);
-		o->second->materials[index].text->fontFace = Utility::convertNativeStringToString(amx, params[5]);
-		o->second->materials[index].text->fontSize = static_cast<int>(params[6]);
-		o->second->materials[index].text->bold = static_cast<int>(params[7]) != 0;
-		o->second->materials[index].text->fontColor = static_cast<int>(params[8]);
-		o->second->materials[index].text->backColor = static_cast<int>(params[9]);
-		o->second->materials[index].text->textAlignment = static_cast<int>(params[10]);
-		for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-		{
-			std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->first);
-			if (i != p->second.internalObjects.end())
-			{
-				ompgdk::SetPlayerObjectMaterialText(p->first, i->second, Utility::getMaterialTextForLanguage(o->second->materials[index].text, p->second.language).c_str(), index, o->second->materials[index].text->materialSize, o->second->materials[index].text->fontFace.c_str(), o->second->materials[index].text->fontSize, o->second->materials[index].text->bold, o->second->materials[index].text->fontColor, o->second->materials[index].text->backColor, o->second->materials[index].text->textAlignment);
-			}
-		}
-		o->second->materials[index].main.reset();
-		return 1;
+		return 0;
 	}
-	return 0;
+	int index = static_cast<int>(params[2]);
+	if (!o->materials[index].text)
+	{
+		o->materials[index].text = std::make_shared<Item::Object::Material::Text>();
+	}
+	o->materials[index].text->materialText = Utility::convertNativeStringToString(amx, params[3]);
+	o->materials[index].text->materialSize = static_cast<int>(params[4]);
+	o->materials[index].text->fontFace = Utility::convertNativeStringToString(amx, params[5]);
+	o->materials[index].text->fontSize = static_cast<int>(params[6]);
+	o->materials[index].text->bold = static_cast<int>(params[7]) != 0;
+	o->materials[index].text->fontColor = static_cast<int>(params[8]);
+	o->materials[index].text->backColor = static_cast<int>(params[9]);
+	o->materials[index].text->textAlignment = static_cast<int>(params[10]);
+	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
+	{
+		std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->objectId);
+		if (i != p->second.internalObjects.end())
+		{
+			ompgdk::SetPlayerObjectMaterialText(p->first, i->second, Utility::getMaterialTextForLanguage(o->materials[index].text, p->second.language).c_str(), index, o->materials[index].text->materialSize, o->materials[index].text->fontFace.c_str(), o->materials[index].text->fontSize, o->materials[index].text->bold, o->materials[index].text->fontColor, o->materials[index].text->backColor, o->materials[index].text->textAlignment);
+		}
+	}
+	o->materials[index].main.reset();
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::SetDynamicObjectMaterialLangText(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(4);
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		int index = static_cast<int>(params[2]);
-		std::unordered_map<int, Item::Object::Material>::iterator m = o->second->materials.find(index);
-		if (m == o->second->materials.end() || !m->second.text)
-		{
-			return 0;
-		}
-		int language = static_cast<int>(params[3]);
-		std::string newText = Utility::convertNativeStringToString(amx, params[4]);
-
-		m->second.text->languageTexts[language] = newText;
-
-		Utility::forEachPlayerWithLanguage(&Player::internalObjects, o->first, language, [&](Player &player, int internalId)
-		{
-			ompgdk::SetPlayerObjectMaterialText(player.playerId, internalId, newText.c_str(), index, m->second.text->materialSize, m->second.text->fontFace.c_str(), m->second.text->fontSize, m->second.text->bold, m->second.text->fontColor, m->second.text->backColor, m->second.text->textAlignment);
-		});
-		return 1;
+		return 0;
 	}
-	return 0;
+	int index = static_cast<int>(params[2]);
+	std::unordered_map<int, Item::Object::Material>::iterator m = o->materials.find(index);
+	if (m == o->materials.end() || !m->second.text)
+	{
+		return 0;
+	}
+	int language = static_cast<int>(params[3]);
+	std::string newText = Utility::convertNativeStringToString(amx, params[4]);
+
+	m->second.text->languageTexts[language] = newText;
+
+	Utility::forEachPlayerWithLanguage(&Player::internalObjects, o->objectId, language, [&](Player &player, int internalId)
+	{
+		ompgdk::SetPlayerObjectMaterialText(player.playerId, internalId, newText.c_str(), index, m->second.text->materialSize, m->second.text->fontFace.c_str(), m->second.text->fontSize, m->second.text->bold, m->second.text->fontColor, m->second.text->backColor, m->second.text->textAlignment);
+	});
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::GetDynamicObjectMaterialLangText(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(5);
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		std::unordered_map<int, Item::Object::Material>::iterator m = o->second->materials.find(static_cast<int>(params[2]));
-		if (m == o->second->materials.end() || !m->second.text)
-		{
-			return 0;
-		}
-		int language = static_cast<int>(params[3]);
-		cell *text = NULL;
-		amx_GetAddr(amx, params[4], &text);
-		amx_SetString(text, Utility::getMaterialTextForLanguage(m->second.text, language).c_str(), 0, 0, static_cast<size_t>(params[5]));
-		return 1;
+		return 0;
 	}
-	return 0;
+	std::unordered_map<int, Item::Object::Material>::iterator m = o->materials.find(static_cast<int>(params[2]));
+	if (m == o->materials.end() || !m->second.text)
+	{
+		return 0;
+	}
+	int language = static_cast<int>(params[3]);
+	cell *text = NULL;
+	amx_GetAddr(amx, params[4], &text);
+	amx_SetString(text, Utility::getMaterialTextForLanguage(m->second.text, language).c_str(), 0, 0, static_cast<size_t>(params[5]));
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::RemoveDynamicObjectMaterialLangText(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(3);
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
+	const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
+	if (!o)
 	{
-		int index = static_cast<int>(params[2]);
-		std::unordered_map<int, Item::Object::Material>::iterator m = o->second->materials.find(index);
-		if (m == o->second->materials.end() || !m->second.text)
-		{
-			return 0;
-		}
-		int language = static_cast<int>(params[3]);
-		std::unordered_map<int, std::string>::iterator l = m->second.text->languageTexts.find(language);
-		if (l == m->second.text->languageTexts.end())
-		{
-			return 0;
-		}
-		m->second.text->languageTexts.erase(l);
-
-		Utility::forEachPlayerWithLanguage(&Player::internalObjects, o->first, language, [&](Player &player, int internalId)
-		{
-			ompgdk::SetPlayerObjectMaterialText(player.playerId, internalId, m->second.text->materialText.c_str(), index, m->second.text->materialSize, m->second.text->fontFace.c_str(), m->second.text->fontSize, m->second.text->bold, m->second.text->fontColor, m->second.text->backColor, m->second.text->textAlignment);
-		});
-		return 1;
+		return 0;
 	}
-	return 0;
+	int index = static_cast<int>(params[2]);
+	std::unordered_map<int, Item::Object::Material>::iterator m = o->materials.find(index);
+	if (m == o->materials.end() || !m->second.text)
+	{
+		return 0;
+	}
+	int language = static_cast<int>(params[3]);
+	std::unordered_map<int, std::string>::iterator l = m->second.text->languageTexts.find(language);
+	if (l == m->second.text->languageTexts.end())
+	{
+		return 0;
+	}
+	m->second.text->languageTexts.erase(l);
+
+	Utility::forEachPlayerWithLanguage(&Player::internalObjects, o->objectId, language, [&](Player &player, int internalId)
+	{
+		ompgdk::SetPlayerObjectMaterialText(player.playerId, internalId, m->second.text->materialText.c_str(), index, m->second.text->materialSize, m->second.text->fontFace.c_str(), m->second.text->fontSize, m->second.text->bold, m->second.text->fontColor, m->second.text->backColor, m->second.text->textAlignment);
+	});
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::GetPlayerCameraTargetDynObject(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
-	if (p != core->getData()->players.end())
+	Player *p = Utility::findPlayer(static_cast<int>(params[1]));
+	if (!p)
 	{
-		int objectid = ompgdk::GetPlayerCameraTargetObject(p->second.playerId);
-		if (objectid != INVALID_OBJECT_ID)
+		return INVALID_STREAMER_ID;
+	}
+	int objectid = ompgdk::GetPlayerCameraTargetObject(p->playerId);
+	if (objectid != INVALID_OBJECT_ID)
+	{
+		std::unordered_map<int, int>::iterator r = p->internalObjectsReverse.find(objectid);
+		if (r != p->internalObjectsReverse.end())
 		{
-			std::unordered_map<int, int>::iterator r = p->second.internalObjectsReverse.find(objectid);
-			if (r != p->second.internalObjectsReverse.end())
-			{
-				return r->second;
-			}
+			return r->second;
 		}
 	}
 	return INVALID_STREAMER_ID;

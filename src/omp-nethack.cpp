@@ -16,6 +16,7 @@
 
 #include "main.h"
 #include "core.h"
+#include "utility/item-lookup.h"
 
 #include "bitstream.hpp"
 
@@ -23,28 +24,30 @@
 
 static int GetObjectStreamerId(int playerid, int objectid)
 {
-	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(playerid);
-	if (p != core->getData()->players.end())
+	Player *p = Utility::findPlayer(playerid);
+	if (!p)
 	{
-		std::unordered_map<int, int>::iterator i = p->second.internalObjectsReverse.find(objectid);
-		if (i != p->second.internalObjectsReverse.end())
-		{
-			return i->second;
-		}
+		return INVALID_STREAMER_ID;
+	}
+	std::unordered_map<int, int>::iterator i = p->internalObjectsReverse.find(objectid);
+	if (i != p->internalObjectsReverse.end())
+	{
+		return i->second;
 	}
 	return INVALID_STREAMER_ID;
 }
 
 static int GetObjectInternalId(int playerid, int streamerid)
 {
-	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(playerid);
-	if (p != core->getData()->players.end())
+	Player *p = Utility::findPlayer(playerid);
+	if (!p)
 	{
-		std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(streamerid);
-		if (i != p->second.internalObjects.end())
-		{
-			return i->second;
-		}
+		return INVALID_OBJECT_ID;
+	}
+	std::unordered_map<int, int>::iterator i = p->internalObjects.find(streamerid);
+	if (i != p->internalObjects.end())
+	{
+		return i->second;
 	}
 	return INVALID_OBJECT_ID;
 }

@@ -56,20 +56,21 @@ cell AMX_NATIVE_CALL Natives::IsValidDynamicActor(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::IsDynamicActorStreamedIn(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
-	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[2]));
-	if (p != core->getData()->players.end())
+	Player *p = Utility::findPlayer(static_cast<int>(params[2]));
+	if (!p)
 	{
-		int actorId = static_cast<int>(params[1]);
+		return 0;
+	}
+	int actorId = static_cast<int>(params[1]);
 
-		if (core->getData()->actors.find(actorId) != core->getData()->actors.end())
+	if (core->getData()->actors.find(actorId) != core->getData()->actors.end())
+	{
+		const int internalId = Utility::findPlayerInternalActor(actorId, *p);
+		if (internalId == INVALID_ACTOR_ID)
 		{
-			const int internalId = Utility::findPlayerInternalActor(actorId, p->second);
-			if (internalId == INVALID_ACTOR_ID)
-			{
-				return 0;
-			}
-			return ompgdk::IsActorStreamedIn(internalId, p->first);
+			return 0;
 		}
+		return ompgdk::IsActorStreamedIn(internalId, p->playerId);
 	}
 	return 0;
 }
@@ -77,54 +78,55 @@ cell AMX_NATIVE_CALL Natives::IsDynamicActorStreamedIn(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::GetDynamicActorVirtualWorld(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[1]));
-	if (a != core->getData()->actors.end())
+	const Item::SharedActor &a = Utility::findItem<STREAMER_TYPE_ACTOR>(static_cast<int>(params[1]));
+	if (!a)
 	{
-		return Utility::getFirstValueInContainer(a->second->worlds);
+		return 0;
 	}
-	return 0;
+	return Utility::getFirstValueInContainer(a->worlds);
 }
 
 cell AMX_NATIVE_CALL Natives::SetDynamicActorVirtualWorld(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
-	std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[1]));
-	if (a != core->getData()->actors.end())
+	const Item::SharedActor &a = Utility::findItem<STREAMER_TYPE_ACTOR>(static_cast<int>(params[1]));
+	if (!a)
 	{
-		Utility::setFirstValueInContainer(a->second->worlds, static_cast<int>(params[2]));
-		Utility::ensureAnyWorld(a->second->worlds);
-
-		for (std::unordered_set<int>::const_iterator w = a->second->worlds.begin(); w != a->second->worlds.end(); ++w)
-		{
-			std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(a->first, *w));
-			if (i != core->getData()->internalActors.end())
-			{
-				ompgdk::SetActorVirtualWorld(i->second, *w);
-			}
-		}
-		return 1;
+		return 0;
 	}
-	return 0;
+	Utility::setFirstValueInContainer(a->worlds, static_cast<int>(params[2]));
+	Utility::ensureAnyWorld(a->worlds);
+
+	for (std::unordered_set<int>::const_iterator w = a->worlds.begin(); w != a->worlds.end(); ++w)
+	{
+		std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(a->actorId, *w));
+		if (i != core->getData()->internalActors.end())
+		{
+			ompgdk::SetActorVirtualWorld(i->second, *w);
+		}
+	}
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::GetDynamicActorAnimation(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(11);
-	std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[1]));
-	if (a != core->getData()->actors.end())
+	const Item::SharedActor &a = Utility::findItem<STREAMER_TYPE_ACTOR>(static_cast<int>(params[1]));
+	if (!a)
 	{
-		if (a->second->anim)
-		{
-			Utility::convertStringToNativeString(amx, params[2], params[10], a->second->anim->lib);
-			Utility::convertStringToNativeString(amx, params[3], params[11], a->second->anim->name);
-			Utility::storeFloatInNative(amx, params[4], a->second->anim->delta);
-			Utility::storeIntegerInNative(amx, params[5], a->second->anim->loop != 0);
-			Utility::storeIntegerInNative(amx, params[6], a->second->anim->lockx != 0);
-			Utility::storeIntegerInNative(amx, params[7], a->second->anim->locky != 0);
-			Utility::storeIntegerInNative(amx, params[8], a->second->anim->freeze != 0);
-			Utility::storeIntegerInNative(amx, params[9], a->second->anim->time);
-			return 1;
-		}
+		return 0;
+	}
+	if (a->anim)
+	{
+		Utility::convertStringToNativeString(amx, params[2], params[10], a->anim->lib);
+		Utility::convertStringToNativeString(amx, params[3], params[11], a->anim->name);
+		Utility::storeFloatInNative(amx, params[4], a->anim->delta);
+		Utility::storeIntegerInNative(amx, params[5], a->anim->loop != 0);
+		Utility::storeIntegerInNative(amx, params[6], a->anim->lockx != 0);
+		Utility::storeIntegerInNative(amx, params[7], a->anim->locky != 0);
+		Utility::storeIntegerInNative(amx, params[8], a->anim->freeze != 0);
+		Utility::storeIntegerInNative(amx, params[9], a->anim->time);
+		return 1;
 	}
 	return 0;
 }
@@ -132,181 +134,182 @@ cell AMX_NATIVE_CALL Natives::GetDynamicActorAnimation(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::ApplyDynamicActorAnimation(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(9);
-	std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[1]));
-	if (a != core->getData()->actors.end())
+	const Item::SharedActor &a = Utility::findItem<STREAMER_TYPE_ACTOR>(static_cast<int>(params[1]));
+	if (!a)
 	{
-		a->second->anim = std::make_shared<Item::Actor::Anim>();
-		a->second->anim->lib = Utility::convertNativeStringToString(amx, params[2]);
-		a->second->anim->name = Utility::convertNativeStringToString(amx, params[3]);
-		a->second->anim->delta = amx_ctof(params[4]);
-		a->second->anim->loop = static_cast<int>(params[5]) != 0;
-		a->second->anim->lockx = static_cast<int>(params[6]) != 0;
-		a->second->anim->locky = static_cast<int>(params[7]) != 0;
-		a->second->anim->freeze = static_cast<int>(params[8]) != 0;
-		a->second->anim->time = static_cast<int>(params[9]);
-
-		for (std::unordered_set<int>::const_iterator w = a->second->worlds.begin(); w != a->second->worlds.end(); ++w)
-		{
-			std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(a->first, *w));
-			if (i != core->getData()->internalActors.end())
-			{
-				ompgdk::ApplyActorAnimation(i->second, a->second->anim->lib.c_str(), a->second->anim->name.c_str(), a->second->anim->delta, a->second->anim->loop, a->second->anim->lockx, a->second->anim->locky, a->second->anim->freeze, a->second->anim->time);
-			}
-		}
-		return 1;
+		return 0;
 	}
-	return 0;
+	a->anim = std::make_shared<Item::Actor::Anim>();
+	a->anim->lib = Utility::convertNativeStringToString(amx, params[2]);
+	a->anim->name = Utility::convertNativeStringToString(amx, params[3]);
+	a->anim->delta = amx_ctof(params[4]);
+	a->anim->loop = static_cast<int>(params[5]) != 0;
+	a->anim->lockx = static_cast<int>(params[6]) != 0;
+	a->anim->locky = static_cast<int>(params[7]) != 0;
+	a->anim->freeze = static_cast<int>(params[8]) != 0;
+	a->anim->time = static_cast<int>(params[9]);
+
+	for (std::unordered_set<int>::const_iterator w = a->worlds.begin(); w != a->worlds.end(); ++w)
+	{
+		std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(a->actorId, *w));
+		if (i != core->getData()->internalActors.end())
+		{
+			ompgdk::ApplyActorAnimation(i->second, a->anim->lib.c_str(), a->anim->name.c_str(), a->anim->delta, a->anim->loop, a->anim->lockx, a->anim->locky, a->anim->freeze, a->anim->time);
+		}
+	}
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::ClearDynamicActorAnimations(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[1]));
-	if (a != core->getData()->actors.end())
+	const Item::SharedActor &a = Utility::findItem<STREAMER_TYPE_ACTOR>(static_cast<int>(params[1]));
+	if (!a)
 	{
-		a->second->anim = NULL;
-
-		for (std::unordered_set<int>::const_iterator w = a->second->worlds.begin(); w != a->second->worlds.end(); ++w)
-		{
-			std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(a->first, *w));
-			if (i != core->getData()->internalActors.end())
-			{
-				ompgdk::ClearActorAnimations(i->second);
-			}
-		}
-		return 1;
+		return 0;
 	}
-	return 0;
+	a->anim = NULL;
+
+	for (std::unordered_set<int>::const_iterator w = a->worlds.begin(); w != a->worlds.end(); ++w)
+	{
+		std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(a->actorId, *w));
+		if (i != core->getData()->internalActors.end())
+		{
+			ompgdk::ClearActorAnimations(i->second);
+		}
+	}
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::GetDynamicActorFacingAngle(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
-	std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[1]));
-	if (a != core->getData()->actors.end())
+	const Item::SharedActor &a = Utility::findItem<STREAMER_TYPE_ACTOR>(static_cast<int>(params[1]));
+	if (!a)
 	{
-		Utility::storeFloatInNative(amx, params[2], a->second->rotation);
-		return 1;
+		return 0;
 	}
-	return 0;
+	Utility::storeFloatInNative(amx, params[2], a->rotation);
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::SetDynamicActorFacingAngle(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
-	std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[1]));
-	if (a != core->getData()->actors.end())
+	const Item::SharedActor &a = Utility::findItem<STREAMER_TYPE_ACTOR>(static_cast<int>(params[1]));
+	if (!a)
 	{
-		a->second->rotation = amx_ctof(params[2]);
-
-		Utility::recreateInternalActors(*a->second);
-		return 1;
+		return 0;
 	}
-	return 0;
+	a->rotation = amx_ctof(params[2]);
+
+	Utility::recreateInternalActors(*a);
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::GetDynamicActorPos(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(4);
-	std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[1]));
-	if (a != core->getData()->actors.end())
+	const Item::SharedActor &a = Utility::findItem<STREAMER_TYPE_ACTOR>(static_cast<int>(params[1]));
+	if (!a)
 	{
-		Utility::storeFloatInNative(amx, params[2], a->second->position[0]);
-		Utility::storeFloatInNative(amx, params[3], a->second->position[1]);
-		Utility::storeFloatInNative(amx, params[4], a->second->position[2]);
-		return 1;
+		return 0;
 	}
-	return 0;
+	Utility::storeFloatInNative(amx, params[2], a->position[0]);
+	Utility::storeFloatInNative(amx, params[3], a->position[1]);
+	Utility::storeFloatInNative(amx, params[4], a->position[2]);
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::SetDynamicActorPos(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(4);
-	std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[1]));
-	if (a != core->getData()->actors.end())
+	const Item::SharedActor &a = Utility::findItem<STREAMER_TYPE_ACTOR>(static_cast<int>(params[1]));
+	if (!a)
 	{
-		const Eigen::Vector3f position = a->second->position;
-		a->second->position[0] = amx_ctof(params[2]);
-		a->second->position[1] = amx_ctof(params[3]);
-		a->second->position[2] = amx_ctof(params[4]);
-		if ((position[0] != a->second->position[0] || position[1] != a->second->position[1]) && a->second->cell)
-		{
-			core->getGrid()->removeActor(a->second, true);
-		}
-		Utility::sendInternalActorsPosition(*a->second);
-		return 1;
+		return 0;
 	}
-	return 0;
+	const Eigen::Vector3f position = a->position;
+	a->position[0] = amx_ctof(params[2]);
+	a->position[1] = amx_ctof(params[3]);
+	a->position[2] = amx_ctof(params[4]);
+	if ((position[0] != a->position[0] || position[1] != a->position[1]) && a->cell)
+	{
+		core->getGrid()->removeActor(a, true);
+	}
+	Utility::sendInternalActorsPosition(*a);
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::GetDynamicActorHealth(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
-	std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[1]));
-	if (a != core->getData()->actors.end())
+	const Item::SharedActor &a = Utility::findItem<STREAMER_TYPE_ACTOR>(static_cast<int>(params[1]));
+	if (!a)
 	{
-		Utility::storeFloatInNative(amx, params[2], a->second->health);
-		return 1;
+		return 0;
 	}
-	return 0;
+	Utility::storeFloatInNative(amx, params[2], a->health);
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::SetDynamicActorHealth(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
 	int actorId = static_cast<int>(params[1]);
-	std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(actorId);
-	if (a != core->getData()->actors.end())
+	const Item::SharedActor &a = Utility::findItem<STREAMER_TYPE_ACTOR>(actorId);
+	if (!a)
 	{
-		a->second->health = amx_ctof(params[2]);
-
-		Utility::sendInternalActorsHealth(*a->second);
-		return 1;
+		return 0;
 	}
-	return 0;
+	a->health = amx_ctof(params[2]);
+
+	Utility::sendInternalActorsHealth(*a);
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::SetDynamicActorInvulnerable(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
 	int actorId = static_cast<int>(params[1]);
-	std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(actorId);
-	if (a != core->getData()->actors.end())
+	const Item::SharedActor &a = Utility::findItem<STREAMER_TYPE_ACTOR>(actorId);
+	if (!a)
 	{
-		a->second->invulnerable = static_cast<int>(params[2]) != 0;
-
-		Utility::recreateInternalActors(*a->second);
-		return 1;
+		return 0;
 	}
-	return 0;
+	a->invulnerable = static_cast<int>(params[2]) != 0;
+
+	Utility::recreateInternalActors(*a);
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::IsDynamicActorInvulnerable(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[1]));
-	if (a != core->getData()->actors.end())
+	const Item::SharedActor &a = Utility::findItem<STREAMER_TYPE_ACTOR>(static_cast<int>(params[1]));
+	if (!a)
 	{
-		return a->second->invulnerable;
+		return 0;
 	}
-	return 0;
+	return a->invulnerable;
 }
 
 cell AMX_NATIVE_CALL Natives::GetPlayerTargetDynamicActor(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
-	if (p != core->getData()->players.end())
+	Player *p = Utility::findPlayer(static_cast<int>(params[1]));
+	if (!p)
 	{
-		int actorid = ompgdk::GetPlayerTargetActor(p->second.playerId);
-		if (actorid != INVALID_ACTOR_ID)
+		return INVALID_STREAMER_ID;
+	}
+	int actorid = ompgdk::GetPlayerTargetActor(p->playerId);
+	if (actorid != INVALID_ACTOR_ID)
+	{
+		for (std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.begin(); i != core->getData()->internalActors.end(); ++i)
 		{
-			for (std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.begin(); i != core->getData()->internalActors.end(); ++i)
+			if (i->second == actorid)
 			{
-				if (i->second == actorid)
-				{
-					return i->first.first;
-				}
+				return i->first.first;
 			}
 		}
 	}
@@ -316,18 +319,19 @@ cell AMX_NATIVE_CALL Natives::GetPlayerTargetDynamicActor(AMX *amx, cell *params
 cell AMX_NATIVE_CALL Natives::GetPlayerCameraTargetDynActor(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
-	if (p != core->getData()->players.end())
+	Player *p = Utility::findPlayer(static_cast<int>(params[1]));
+	if (!p)
 	{
-		int actorid = ompgdk::GetPlayerCameraTargetActor(p->second.playerId);
-		if (actorid != INVALID_ACTOR_ID)
+		return INVALID_STREAMER_ID;
+	}
+	int actorid = ompgdk::GetPlayerCameraTargetActor(p->playerId);
+	if (actorid != INVALID_ACTOR_ID)
+	{
+		for (std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.begin(); i != core->getData()->internalActors.end(); ++i)
 		{
-			for (std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.begin(); i != core->getData()->internalActors.end(); ++i)
+			if (i->second == actorid)
 			{
-				if (i->second == actorid)
-				{
-					return i->first.first;
-				}
+				return i->first.first;
 			}
 		}
 	}

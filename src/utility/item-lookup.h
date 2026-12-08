@@ -140,6 +140,29 @@ namespace Utility
 		return withItem<STREAMER_TYPE_OBJECT, STREAMER_TYPE_PICKUP, STREAMER_TYPE_CP, STREAMER_TYPE_RACE_CP, STREAMER_TYPE_MAP_ICON, STREAMER_TYPE_3D_TEXT_LABEL>(type, id, callback);
 	}
 
+	inline Player *findPlayer(int playerId)
+	{
+		std::unordered_map<int, Player>::iterator p = core->getData()->players.find(playerId);
+		if (p == core->getData()->players.end())
+		{
+			return nullptr;
+		}
+		return &p->second;
+	}
+
+	template<int Type>
+	inline const typename ItemContainer<Type>::SharedItem &findItem(int id)
+	{
+		static const typename ItemContainer<Type>::SharedItem missing;
+		auto &items = ItemContainer<Type>::get();
+		auto item = items.find(id);
+		if (item == items.end())
+		{
+			return missing;
+		}
+		return item->second;
+	}
+
 	template<int Type>
 	inline bool isValidItem(int id)
 	{

@@ -82,24 +82,24 @@ cell AMX_NATIVE_CALL Natives::Streamer_DumpProfile(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::Streamer_GetPlayerTickRate(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
-	if (p != core->getData()->players.end())
+	Player *p = Utility::findPlayer(static_cast<int>(params[1]));
+	if (!p)
 	{
-		return static_cast<cell>(p->second.tickRate);
+		return 0;
 	}
-	return 0;
+	return static_cast<cell>(p->tickRate);
 }
 
 cell AMX_NATIVE_CALL Natives::Streamer_SetPlayerTickRate(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
-	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
-	if (p != core->getData()->players.end())
+	Player *p = Utility::findPlayer(static_cast<int>(params[1]));
+	if (!p)
 	{
-		p->second.tickRate = static_cast<std::size_t>(params[2]);
-		return 1;
+		return 0;
 	}
-	return 0;
+	p->tickRate = static_cast<std::size_t>(params[2]);
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::Streamer_ToggleChunkStream(AMX *amx, cell *params)
