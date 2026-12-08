@@ -334,27 +334,12 @@ cell AMX_NATIVE_CALL Natives::AttachDynamicObjectToObject(AMX *amx, cell *params
 		}
 		if (static_cast<int>(params[2]) != INVALID_STREAMER_ID)
 		{
-			std::unordered_map<int, Item::SharedObject>::iterator p = core->getData()->objects.find(static_cast<int>(params[2]));
-			if (p != core->getData()->objects.end())
-			{
-				if (o->second->comparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF && p->second->comparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF)
-				{
-					if (o->second->originalComparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
-					{
-						o->second->originalComparableStreamDistance = o->second->comparableStreamDistance;
-					}
-					o->second->comparableStreamDistance = p->second->comparableStreamDistance + static_cast<float>(boost::geometry::comparable_distance(o->second->position, p->second->position));
-				}
-			}
+			Utility::extendAttachedObjectStreamDistance(*o->second);
 			core->getStreamer()->attachedObjects.insert(o->second);
 		}
 		else
 		{
-			if (o->second->originalComparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF && o->second->comparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF)
-			{
-				o->second->comparableStreamDistance = o->second->originalComparableStreamDistance;
-				o->second->originalComparableStreamDistance = -1.0f;
-			}
+			Utility::restoreObjectStreamDistance(*o->second);
 			o->second->attach.reset();
 			core->getStreamer()->attachedObjects.erase(o->second);
 			core->getGrid()->removeObject(o->second, true);

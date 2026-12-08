@@ -86,5 +86,32 @@ namespace Manipulation
 #include "manipulation/array.h"
 #include "manipulation/float.h"
 #include "manipulation/int.h"
+#include "utility/amx.h"
+
+namespace Manipulation
+{
+	inline int reportError(const char *native, int error)
+	{
+		switch (error)
+		{
+			case InvalidData:
+			{
+				Utility::logError("%s: Invalid data specified.", native);
+				break;
+			}
+			case InvalidId:
+			{
+				Utility::logError("%s: Invalid ID specified.", native);
+				break;
+			}
+			case InvalidType:
+			{
+				Utility::logError("%s: Invalid type specified.", native);
+				break;
+			}
+		}
+		return 0;
+	}
+}
 
 #endif

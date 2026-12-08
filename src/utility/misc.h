@@ -33,6 +33,8 @@ namespace Utility
 	bool isPlanarArea(int type);
 	Eigen::Vector3f getAreaCentre(const Item::Area &area, const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &position);
 	void setObjectPosition(const Item::SharedObject &object, const Eigen::Vector3f &position);
+	void extendAttachedObjectStreamDistance(Item::Object &object);
+	void restoreObjectStreamDistance(Item::Object &object);
 	void sendObjectPosition(const Item::Object &object);
 	void sendTextLabelText(const Item::SharedTextLabel &textLabel);
 	void sendObjectRotation(const Item::Object &object);
@@ -92,7 +94,7 @@ namespace Utility
 	{
 		const float comparableStreamDistance = streamDistance < STREAMER_STATIC_DISTANCE_CUTOFF ? streamDistance : streamDistance * streamDistance;
 		item.streamDistance = streamDistance;
-		if (item.comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF && item.originalComparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF && comparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF)
+		if (item.originalComparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF && comparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF)
 		{
 			item.originalComparableStreamDistance = comparableStreamDistance;
 			return;

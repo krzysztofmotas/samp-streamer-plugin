@@ -809,25 +809,7 @@ int Manipulation::getFloatData(AMX *amx, cell *params)
 			break;
 		}
 	}
-	switch (error)
-	{
-		case InvalidData:
-		{
-			Utility::logError("Streamer_GetFloatData: Invalid data specified.");
-			break;
-		}
-		case InvalidId:
-		{
-			Utility::logError("Streamer_GetFloatData: Invalid ID specified.");
-			break;
-		}
-		case InvalidType:
-		{
-			Utility::logError("Streamer_GetFloatData: Invalid type specified.");
-			break;
-		}
-	}
-	return 0;
+	return reportError("Streamer_GetFloatData", error);
 }
 
 int Manipulation::setFloatData(AMX *amx, cell *params)
@@ -1771,23 +1753,5 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 			break;
 		}
 	}
-	switch (error)
-	{
-		case InvalidData:
-		{
-			Utility::logError("Streamer_SetFloatData: Invalid data specified.");
-			break;
-		}
-		case InvalidId:
-		{
-			Utility::logError("Streamer_SetFloatData: Invalid ID specified.");
-			break;
-		}
-		case InvalidType:
-		{
-			Utility::logError("Streamer_SetFloatData: Invalid type specified.");
-			break;
-		}
-	}
-	return 0;
+	return reportError("Streamer_SetFloatData", error);
 }

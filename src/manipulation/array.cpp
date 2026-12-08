@@ -94,29 +94,11 @@ int Manipulation::getArrayData(AMX *amx, cell *params)
 			break;
 		}
 	}
-	switch (error)
+	if (error < 0)
 	{
-		case InvalidData:
-		{
-			Utility::logError("Streamer_GetArrayData: Invalid data specified.");
-			break;
-		}
-		case InvalidId:
-		{
-			Utility::logError("Streamer_GetArrayData: Invalid ID specified.");
-			break;
-		}
-		case InvalidType:
-		{
-			Utility::logError("Streamer_GetArrayData: Invalid type specified.");
-			break;
-		}
-		default:
-		{
-			return result;
-		}
+		return result;
 	}
-	return 0;
+	return reportError("Streamer_GetArrayData", error);
 }
 
 int Manipulation::setArrayData(AMX *amx, cell *params)
@@ -184,29 +166,11 @@ int Manipulation::setArrayData(AMX *amx, cell *params)
 			break;
 		}
 	}
-	switch (error)
+	if (error < 0)
 	{
-		case InvalidData:
-		{
-			Utility::logError("Streamer_SetArrayData: Invalid data specified.");
-			break;
-		}
-		case InvalidId:
-		{
-			Utility::logError("Streamer_SetArrayData: Invalid ID specified.");
-			break;
-		}
-		case InvalidType:
-		{
-			Utility::logError("Streamer_SetArrayData: Invalid type specified.");
-			break;
-		}
-		default:
-		{
-			return result;
-		}
+		return result;
 	}
-	return 0;
+	return reportError("Streamer_SetArrayData", error);
 }
 
 int Manipulation::isInArrayData(AMX *amx, cell *params)
@@ -272,29 +236,11 @@ int Manipulation::isInArrayData(AMX *amx, cell *params)
 			break;
 		}
 	}
-	switch (error)
+	if (error < 0)
 	{
-		case InvalidData:
-		{
-			Utility::logError("Streamer_IsInArrayData: Invalid data specified.");
-			break;
-		}
-		case InvalidId:
-		{
-			Utility::logError("Streamer_IsInArrayData: Invalid ID specified.");
-			break;
-		}
-		case InvalidType:
-		{
-			Utility::logError("Streamer_IsInArrayData: Invalid type specified.");
-			break;
-		}
-		default:
-		{
-			return result;
-		}
+		return result;
 	}
-	return 0;
+	return reportError("Streamer_IsInArrayData", error);
 }
 
 int Manipulation::appendArrayData(AMX *amx, cell *params)
@@ -360,29 +306,11 @@ int Manipulation::appendArrayData(AMX *amx, cell *params)
 			break;
 		}
 	}
-	switch (error)
+	if (error < 0)
 	{
-		case InvalidData:
-		{
-			Utility::logError("Streamer_AppendArrayData: Invalid data specified.");
-			break;
-		}
-		case InvalidId:
-		{
-			Utility::logError("Streamer_AppendArrayData: Invalid ID specified.");
-			break;
-		}
-		case InvalidType:
-		{
-			Utility::logError("Streamer_AppendArrayData: Invalid type specified.");
-			break;
-		}
-		default:
-		{
-			return result;
-		}
+		return result;
 	}
-	return 0;
+	return reportError("Streamer_AppendArrayData", error);
 }
 
 int Manipulation::removeArrayData(AMX *amx, cell *params)
@@ -450,29 +378,11 @@ int Manipulation::removeArrayData(AMX *amx, cell *params)
 			break;
 		}
 	}
-	switch (error)
+	if (error < 0)
 	{
-		case InvalidData:
-		{
-			Utility::logError("Streamer_RemoveArrayData: Invalid data specified.");
-			break;
-		}
-		case InvalidId:
-		{
-			Utility::logError("Streamer_RemoveArrayData: Invalid ID specified.");
-			break;
-		}
-		case InvalidType:
-		{
-			Utility::logError("Streamer_RemoveArrayData: Invalid type specified.");
-			break;
-		}
-		default:
-		{
-			return result;
-		}
+		return result;
 	}
-	return 0;
+	return reportError("Streamer_RemoveArrayData", error);
 }
 
 int Manipulation::getArrayDataLength(AMX *amx, cell *params)
@@ -538,27 +448,9 @@ int Manipulation::getArrayDataLength(AMX *amx, cell *params)
 			break;
 		}
 	}
-	switch (error)
+	if (error < 0)
 	{
-		case InvalidData:
-		{
-			Utility::logError("Streamer_GetArrayDataLength: Invalid data specified.");
-			break;
-		}
-		case InvalidId:
-		{
-			Utility::logError("Streamer_GetArrayDataLength: Invalid ID specified.");
-			break;
-		}
-		case InvalidType:
-		{
-			Utility::logError("Streamer_GetArrayDataLength: Invalid type specified.");
-			break;
-		}
-		default:
-		{
-			return result;
-		}
+		return result;
 	}
-	return 0;
+	return reportError("Streamer_GetArrayDataLength", error);
 }

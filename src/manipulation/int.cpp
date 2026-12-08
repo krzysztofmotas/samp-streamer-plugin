@@ -20,10 +20,156 @@
 #include "../core.h"
 #include "../streaming/item-traits.h"
 #include "../utility.h"
+#include "../utility/item-lookup.h"
+
+using namespace Manipulation;
+
+template<typename T>
+static bool getCommonIntData(const T &item, int data, cell &result)
+{
+	switch (data)
+	{
+		case AreaId:
+		{
+			if constexpr (std::is_same<T, Item::SharedArea>::value)
+			{
+				return false;
+			}
+			else
+			{
+				result = Utility::getFirstValueInContainer(item->areas);
+				return true;
+			}
+		}
+		case ExtraId:
+		{
+			result = Utility::getFirstValueInContainer(item->extras);
+			return true;
+		}
+		case InteriorId:
+		{
+			result = Utility::getFirstValueInContainer(item->interiors);
+			return true;
+		}
+		case PlayerId:
+		{
+			result = Utility::getFirstValueInContainer(item->players);
+			return true;
+		}
+		case Priority:
+		{
+			result = item->priority;
+			return true;
+		}
+		case WorldId:
+		{
+			result = Utility::getFirstValueInContainer(item->worlds);
+			return true;
+		}
+	}
+	if (data & 0x40000000)
+	{
+		std::unordered_map<int, std::vector<int> >::const_iterator p = item->extraExtras.find(data & ~0xC0000000);
+		if (p != item->extraExtras.end())
+		{
+			result = Utility::getFirstValueInContainer(p->second);
+			return true;
+		}
+	}
+	return false;
+}
+
+template<typename T>
+static bool setCommonIntData(const T &item, int data, int value, cell &result)
+{
+	switch (data)
+	{
+		case AreaId:
+		{
+			if constexpr (std::is_same<T, Item::SharedArea>::value)
+			{
+				return false;
+			}
+			else
+			{
+				result = Utility::setFirstValueInContainer(item->areas, value) != 0;
+				return true;
+			}
+		}
+		case ExtraId:
+		{
+			result = Utility::setFirstValueInContainer(item->extras, value) != 0;
+			return true;
+		}
+		case InteriorId:
+		{
+			result = Utility::setFirstValueInContainer(item->interiors, value) != 0;
+			return true;
+		}
+		case PlayerId:
+		{
+			result = Utility::setFirstValueInContainer(item->players, value) != 0;
+			return true;
+		}
+		case Priority:
+		{
+			item->priority = value;
+			result = 1;
+			return true;
+		}
+		case WorldId:
+		{
+			if constexpr (std::is_same<T, Item::SharedPickup>::value || std::is_same<T, Item::SharedActor>::value)
+			{
+				Utility::setFirstValueInContainer(item->worlds, value);
+				Utility::ensureAnyWorld(item->worlds);
+				result = 1;
+			}
+			else
+			{
+				result = Utility::setFirstValueInContainer(item->worlds, value) != 0;
+			}
+			return true;
+		}
+	}
+	if (data & 0x40000000)
+	{
+		item->extraExtras[data & ~0xC0000000] = std::vector<int>(1, value);
+		result = 1;
+		return true;
+	}
+	return false;
+}
+
+static int finishLookup(const char *native, Utility::ItemLookup lookup, int error, cell result)
+{
+	switch (lookup)
+	{
+		case Utility::ITEM_INVALID_TYPE:
+		{
+			return reportError(native, InvalidType);
+		}
+		case Utility::ITEM_MISSING:
+		{
+			return reportError(native, InvalidId);
+		}
+		default:
+		{
+			break;
+		}
+	}
+	if (error >= 0)
+	{
+		return reportError(native, error);
+	}
+	return static_cast<int>(result);
+}
+
 
 int Manipulation::getIntData(AMX *amx, cell *params)
 {
 	int error = -1;
+	cell result = 0;
 	switch (static_cast<int>(params[1]))
 	{
 		case STREAMER_TYPE_OBJECT:
@@ -31,12 +177,12 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[2]));
 			if (o != core->getData()->objects.end())
 			{
+				if (getCommonIntData(o->second, static_cast<int>(params[3]), result))
+				{
+					return result;
+				}
 				switch (static_cast<int>(params[3]))
 				{
-					case AreaId:
-					{
-						return Utility::getFirstValueInContainer(o->second->areas);
-					}
 					case AttachedObject:
 					{
 						if (o->second->attach)
@@ -61,25 +207,9 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 						}
 						return INVALID_VEHICLE_ID;
 					}
-					case ExtraId:
-					{
-						return Utility::getFirstValueInContainer(o->second->extras);
-					}
-					case InteriorId:
-					{
-						return Utility::getFirstValueInContainer(o->second->interiors);
-					}
 					case ModelId:
 					{
 						return o->second->modelId;
-					}
-					case PlayerId:
-					{
-						return Utility::getFirstValueInContainer(o->second->players);
-					}
-					case Priority:
-					{
-						return o->second->priority;
 					}
 					case SyncRotation:
 					{
@@ -92,20 +222,8 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 						}
 						return 0;
 					}
-					case WorldId:
-					{
-						return Utility::getFirstValueInContainer(o->second->worlds);
-					}
 					default:
 					{
-						if (static_cast<int>(params[3]) & 0x40000000)
-						{
-							std::unordered_map<int, std::vector<int> >::const_iterator p = o->second->extraExtras.find(static_cast<int>(params[3]) & ~0xC0000000);
-							if (p != o->second->extraExtras.end())
-							{
-								return Utility::getFirstValueInContainer(p->second);
-							}
-						}
 						error = InvalidData;
 						break;
 					}
@@ -122,50 +240,22 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedPickup>::iterator p = core->getData()->pickups.find(static_cast<int>(params[2]));
 			if (p != core->getData()->pickups.end())
 			{
+				if (getCommonIntData(p->second, static_cast<int>(params[3]), result))
+				{
+					return result;
+				}
 				switch (static_cast<int>(params[3]))
 				{
-					case AreaId:
-					{
-						return Utility::getFirstValueInContainer(p->second->areas);
-					}
-					case ExtraId:
-					{
-						return Utility::getFirstValueInContainer(p->second->extras);
-					}
-					case InteriorId:
-					{
-						return Utility::getFirstValueInContainer(p->second->interiors);
-					}
 					case ModelId:
 					{
 						return p->second->modelId;
-					}
-					case PlayerId:
-					{
-						return Utility::getFirstValueInContainer(p->second->players);
-					}
-					case Priority:
-					{
-						return p->second->priority;
 					}
 					case Type:
 					{
 						return p->second->type;
 					}
-					case WorldId:
-					{
-						return Utility::getFirstValueInContainer(p->second->worlds);
-					}
 					default:
 					{
-						if (static_cast<int>(params[3]) & 0x40000000)
-						{
-							std::unordered_map<int, std::vector<int> >::iterator x = p->second->extraExtras.find(static_cast<int>(params[3]) & ~0xC0000000);
-							if (x != p->second->extraExtras.end())
-							{
-								return Utility::getFirstValueInContainer(x->second);
-							}
-						}
 						error = InvalidData;
 						break;
 					}
@@ -182,46 +272,11 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedCheckpoint>::iterator c = core->getData()->checkpoints.find(static_cast<int>(params[2]));
 			if (c != core->getData()->checkpoints.end())
 			{
-				switch (static_cast<int>(params[3]))
+				if (getCommonIntData(c->second, static_cast<int>(params[3]), result))
 				{
-					case AreaId:
-					{
-						return Utility::getFirstValueInContainer(c->second->areas);
-					}
-					case ExtraId:
-					{
-						return Utility::getFirstValueInContainer(c->second->extras);
-					}
-					case InteriorId:
-					{
-						return Utility::getFirstValueInContainer(c->second->interiors);
-					}
-					case PlayerId:
-					{
-						return Utility::getFirstValueInContainer(c->second->players);
-					}
-					case Priority:
-					{
-						return c->second->priority;
-					}
-					case WorldId:
-					{
-						return Utility::getFirstValueInContainer(c->second->worlds);
-					}
-					default:
-					{
-						if (static_cast<int>(params[3]) & 0x40000000)
-						{
-							std::unordered_map<int, std::vector<int> >::iterator p = c->second->extraExtras.find(static_cast<int>(params[3]) & ~0xC0000000);
-							if (p != c->second->extraExtras.end())
-							{
-								return Utility::getFirstValueInContainer(p->second);
-							}
-						}
-						error = InvalidData;
-						break;
-					}
+					return result;
 				}
+				error = InvalidData;
 			}
 			else
 			{
@@ -234,46 +289,18 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r = core->getData()->raceCheckpoints.find(static_cast<int>(params[2]));
 			if (r != core->getData()->raceCheckpoints.end())
 			{
+				if (getCommonIntData(r->second, static_cast<int>(params[3]), result))
+				{
+					return result;
+				}
 				switch (static_cast<int>(params[3]))
 				{
-					case AreaId:
-					{
-						return Utility::getFirstValueInContainer(r->second->areas);
-					}
-					case ExtraId:
-					{
-						return Utility::getFirstValueInContainer(r->second->extras);
-					}
-					case InteriorId:
-					{
-						return Utility::getFirstValueInContainer(r->second->interiors);
-					}
-					case PlayerId:
-					{
-						return Utility::getFirstValueInContainer(r->second->players);
-					}
-					case Priority:
-					{
-						return r->second->priority;
-					}
 					case Type:
 					{
 						return r->second->type;
 					}
-					case WorldId:
-					{
-						return Utility::getFirstValueInContainer(r->second->worlds);
-					}
 					default:
 					{
-						if (static_cast<int>(params[3]) & 0x40000000)
-						{
-							std::unordered_map<int, std::vector<int> >::iterator p = r->second->extraExtras.find(static_cast<int>(params[3]) & ~0xC0000000);
-							if (p != r->second->extraExtras.end())
-							{
-								return Utility::getFirstValueInContainer(p->second);
-							}
-						}
 						error = InvalidData;
 						break;
 					}
@@ -290,31 +317,15 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedMapIcon>::iterator m = core->getData()->mapIcons.find(static_cast<int>(params[2]));
 			if (m != core->getData()->mapIcons.end())
 			{
+				if (getCommonIntData(m->second, static_cast<int>(params[3]), result))
+				{
+					return result;
+				}
 				switch (static_cast<int>(params[3]))
 				{
-					case AreaId:
-					{
-						return Utility::getFirstValueInContainer(m->second->areas);
-					}
 					case Color:
 					{
 						return m->second->color;
-					}
-					case ExtraId:
-					{
-						return Utility::getFirstValueInContainer(m->second->extras);
-					}
-					case InteriorId:
-					{
-						return Utility::getFirstValueInContainer(m->second->interiors);
-					}
-					case PlayerId:
-					{
-						return Utility::getFirstValueInContainer(m->second->players);
-					}
-					case Priority:
-					{
-						return m->second->priority;
 					}
 					case Style:
 					{
@@ -324,20 +335,8 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 					{
 						return m->second->type;
 					}
-					case WorldId:
-					{
-						return Utility::getFirstValueInContainer(m->second->worlds);
-					}
 					default:
 					{
-						if (static_cast<int>(params[3]) & 0x40000000)
-						{
-							std::unordered_map<int, std::vector<int> >::iterator p = m->second->extraExtras.find(static_cast<int>(params[3]) & ~0xC0000000);
-							if (p != m->second->extraExtras.end())
-							{
-								return Utility::getFirstValueInContainer(p->second);
-							}
-						}
 						error = InvalidData;
 						break;
 					}
@@ -354,12 +353,12 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(static_cast<int>(params[2]));
 			if (t != core->getData()->textLabels.end())
 			{
+				if (getCommonIntData(t->second, static_cast<int>(params[3]), result))
+				{
+					return result;
+				}
 				switch (static_cast<int>(params[3]))
 				{
-					case AreaId:
-					{
-						return Utility::getFirstValueInContainer(t->second->areas);
-					}
 					case AttachedPlayer:
 					{
 						if (t->second->attach)
@@ -380,40 +379,12 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 					{
 						return t->second->color;
 					}
-					case ExtraId:
-					{
-						return Utility::getFirstValueInContainer(t->second->extras);
-					}
-					case InteriorId:
-					{
-						return Utility::getFirstValueInContainer(t->second->interiors);
-					}
-					case PlayerId:
-					{
-						return Utility::getFirstValueInContainer(t->second->players);
-					}
-					case Priority:
-					{
-						return t->second->priority;
-					}
 					case TestLOS:
 					{
 						return t->second->testLOS;
 					}
-					case WorldId:
-					{
-						return Utility::getFirstValueInContainer(t->second->worlds);
-					}
 					default:
 					{
-						if (static_cast<int>(params[3]) & 0x40000000)
-						{
-							std::unordered_map<int, std::vector<int> >::iterator p = t->second->extraExtras.find(static_cast<int>(params[3]) & ~0xC0000000);
-							if (p != t->second->extraExtras.end())
-							{
-								return Utility::getFirstValueInContainer(p->second);
-							}
-						}
 						error = InvalidData;
 						break;
 					}
@@ -430,6 +401,10 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[2]));
 			if (a != core->getData()->areas.end())
 			{
+				if (getCommonIntData(a->second, static_cast<int>(params[3]), result))
+				{
+					return result;
+				}
 				switch (static_cast<int>(params[3]))
 				{
 					case AttachedObject:
@@ -456,40 +431,12 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 						}
 						return INVALID_VEHICLE_ID;
 					}
-					case ExtraId:
-					{
-						return Utility::getFirstValueInContainer(a->second->extras);
-					}
-					case InteriorId:
-					{
-						return Utility::getFirstValueInContainer(a->second->interiors);
-					}
-					case PlayerId:
-					{
-						return Utility::getFirstValueInContainer(a->second->players);
-					}
-					case Priority:
-					{
-						return a->second->priority;
-					}
 					case Type:
 					{
 						return a->second->type;
 					}
-					case WorldId:
-					{
-						return Utility::getFirstValueInContainer(a->second->worlds);
-					}
 					default:
 					{
-						if (static_cast<int>(params[3]) & 0x40000000)
-						{
-							std::unordered_map<int, std::vector<int> >::iterator p = a->second->extraExtras.find(static_cast<int>(params[3]) & ~0xC0000000);
-							if (p != a->second->extraExtras.end())
-							{
-								return Utility::getFirstValueInContainer(p->second);
-							}
-						}
 						error = InvalidData;
 						break;
 					}
@@ -506,20 +453,12 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[2]));
 			if (a != core->getData()->actors.end())
 			{
+				if (getCommonIntData(a->second, static_cast<int>(params[3]), result))
+				{
+					return result;
+				}
 				switch (static_cast<int>(params[3]))
 				{
-					case AreaId:
-					{
-						return Utility::getFirstValueInContainer(a->second->areas);
-					}
-					case ExtraId:
-					{
-						return Utility::getFirstValueInContainer(a->second->extras);
-					}
-					case InteriorId:
-					{
-						return Utility::getFirstValueInContainer(a->second->interiors);
-					}
 					case Invulnerable:
 					{
 						return a->second->invulnerable;
@@ -528,28 +467,8 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 					{
 						return a->second->modelId;
 					}
-					case PlayerId:
-					{
-						return Utility::getFirstValueInContainer(a->second->players);
-					}
-					case Priority:
-					{
-						return a->second->priority;
-					}
-					case WorldId:
-					{
-						return Utility::getFirstValueInContainer(a->second->worlds);
-					}
 					default:
 					{
-						if (static_cast<int>(params[3]) & 0x40000000)
-						{
-							std::unordered_map<int, std::vector<int> >::iterator p = a->second->extraExtras.find(static_cast<int>(params[3]) & ~0xC0000000);
-							if (p != a->second->extraExtras.end())
-							{
-								return Utility::getFirstValueInContainer(p->second);
-							}
-						}
 						error = InvalidData;
 						break;
 					}
@@ -567,366 +486,47 @@ int Manipulation::getIntData(AMX *amx, cell *params)
 			break;
 		}
 	}
-	switch (error)
-	{
-		case InvalidData:
-		{
-			Utility::logError("Streamer_GetIntData: Invalid data specified.");
-			break;
-		}
-		case InvalidId:
-		{
-			Utility::logError("Streamer_GetIntData: Invalid ID specified.");
-			break;
-		}
-		case InvalidType:
-		{
-			Utility::logError("Streamer_GetIntData: Invalid type specified.");
-			break;
-		}
-	}
-	return 0;
+	return reportError("Streamer_GetIntData", error);
 }
 
 int Manipulation::hasIntData(AMX *amx, cell *params)
 {
+	const int data = static_cast<int>(params[3]);
 	int error = -1;
-	switch (static_cast<int>(params[1]))
+	cell result = 0;
+	const Utility::ItemLookup lookup = Utility::withAnyItem(static_cast<int>(params[1]), static_cast<int>(params[2]), [&](auto &item)
 	{
-		case STREAMER_TYPE_OBJECT:
+		if (!(data & 0x40000000))
 		{
-			std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[2]));
-			if (o != core->getData()->objects.end())
-			{
-				if (static_cast<int>(params[3]) & 0x40000000)
-				{
-					return o->second->extraExtras.find(static_cast<int>(params[3]) & ~0xC0000000) != o->second->extraExtras.end();
-				}
-				error = InvalidData;
-			}
-			else
-			{
-				error = InvalidId;
-			}
-			break;
+			error = InvalidData;
+			return;
 		}
-		case STREAMER_TYPE_PICKUP:
-		{
-			std::unordered_map<int, Item::SharedPickup>::iterator p = core->getData()->pickups.find(static_cast<int>(params[2]));
-			if (p != core->getData()->pickups.end())
-			{
-				if (static_cast<int>(params[3]) & 0x40000000)
-				{
-					return p->second->extraExtras.find(static_cast<int>(params[3]) & ~0xC0000000) != p->second->extraExtras.end();
-				}
-				error = InvalidData;
-			}
-			else
-			{
-				error = InvalidId;
-			}
-			break;
-		}
-		case STREAMER_TYPE_CP:
-		{
-			std::unordered_map<int, Item::SharedCheckpoint>::iterator c = core->getData()->checkpoints.find(static_cast<int>(params[2]));
-			if (c != core->getData()->checkpoints.end())
-			{
-				if (static_cast<int>(params[3]) & 0x40000000)
-				{
-					return c->second->extraExtras.find(static_cast<int>(params[3]) & ~0xC0000000) != c->second->extraExtras.end();
-				}
-				error = InvalidData;
-			}
-			else
-			{
-				error = InvalidId;
-			}
-			break;
-		}
-		case STREAMER_TYPE_RACE_CP:
-		{
-			std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r = core->getData()->raceCheckpoints.find(static_cast<int>(params[2]));
-			if (r != core->getData()->raceCheckpoints.end())
-			{
-				if (static_cast<int>(params[3]) & 0x40000000)
-				{
-					return r->second->extraExtras.find(static_cast<int>(params[3]) & ~0xC0000000) != r->second->extraExtras.end();
-				}
-				error = InvalidData;
-			}
-			else
-			{
-				error = InvalidId;
-			}
-			break;
-		}
-		case STREAMER_TYPE_MAP_ICON:
-		{
-			std::unordered_map<int, Item::SharedMapIcon>::iterator m = core->getData()->mapIcons.find(static_cast<int>(params[2]));
-			if (m != core->getData()->mapIcons.end())
-			{
-				if (static_cast<int>(params[3]) & 0x40000000)
-				{
-					return m->second->extraExtras.find(static_cast<int>(params[3]) & ~0xC0000000) != m->second->extraExtras.end();
-				}
-				error = InvalidData;
-			}
-			else
-			{
-				error = InvalidId;
-			}
-			break;
-		}
-		case STREAMER_TYPE_3D_TEXT_LABEL:
-		{
-			std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(static_cast<int>(params[2]));
-			if (t != core->getData()->textLabels.end())
-			{
-				if (static_cast<int>(params[3]) & 0x40000000)
-				{
-					return t->second->extraExtras.find(static_cast<int>(params[3]) & ~0xC0000000) != t->second->extraExtras.end();
-				}
-				error = InvalidData;
-			}
-			else
-			{
-				error = InvalidId;
-			}
-			break;
-		}
-		case STREAMER_TYPE_AREA:
-		{
-			std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[2]));
-			if (a != core->getData()->areas.end())
-			{
-				if (static_cast<int>(params[3]) & 0x40000000)
-				{
-					return a->second->extraExtras.find(static_cast<int>(params[3]) & ~0xC0000000) != a->second->extraExtras.end();
-				}
-				error = InvalidData;
-			}
-			else
-			{
-				error = InvalidId;
-			}
-			break;
-		}
-		case STREAMER_TYPE_ACTOR:
-		{
-			std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[2]));
-			if (a != core->getData()->actors.end())
-			{
-				if (static_cast<int>(params[3]) & 0x40000000)
-				{
-					return a->second->extraExtras.find(static_cast<int>(params[3]) & ~0xC0000000) != a->second->extraExtras.end();
-				}
-				error = InvalidData;
-			}
-			else
-			{
-				error = InvalidId;
-			}
-			break;
-		}
-		default:
-		{
-			error = InvalidType;
-			break;
-		}
-	}
-	switch (error)
-	{
-		case InvalidData:
-		{
-			Utility::logError("Streamer_Has(Int|Array)Data: Invalid data specified.");
-			break;
-		}
-		case InvalidId:
-		{
-			Utility::logError("Streamer_Has(Int|Array)Data: Invalid ID specified.");
-			break;
-		}
-		case InvalidType:
-		{
-			Utility::logError("Streamer_Has(Int|Array)Data: Invalid type specified.");
-			break;
-		}
-	}
-	return 0;
+		result = item->extraExtras.find(data & ~0xC0000000) != item->extraExtras.end();
+	});
+	return finishLookup("Streamer_Has(Int|Array)Data", lookup, error, result);
 }
 
 int Manipulation::removeIntData(AMX *amx, cell *params)
 {
+	const int data = static_cast<int>(params[3]);
 	int error = -1;
-	switch (static_cast<int>(params[1]))
+	cell result = 0;
+	const Utility::ItemLookup lookup = Utility::withAnyItem(static_cast<int>(params[1]), static_cast<int>(params[2]), [&](auto &item)
 	{
-		case STREAMER_TYPE_OBJECT:
+		if (!(data & 0x40000000))
 		{
-			std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[2]));
-			if (o != core->getData()->objects.end())
-			{
-				if (static_cast<int>(params[3]) & 0x40000000)
-				{
-					return o->second->extraExtras.erase(static_cast<int>(params[3]) & ~0xC0000000);
-				}
-				error = InvalidData;
-			}
-			else
-			{
-				error = InvalidId;
-			}
-			break;
+			error = InvalidData;
+			return;
 		}
-		case STREAMER_TYPE_PICKUP:
-		{
-			std::unordered_map<int, Item::SharedPickup>::iterator p = core->getData()->pickups.find(static_cast<int>(params[2]));
-			if (p != core->getData()->pickups.end())
-			{
-				if (static_cast<int>(params[3]) & 0x40000000)
-				{
-					return p->second->extraExtras.erase(static_cast<int>(params[3]) & ~0xC0000000);
-				}
-				error = InvalidData;
-			}
-			else
-			{
-				error = InvalidId;
-			}
-			break;
-		}
-		case STREAMER_TYPE_CP:
-		{
-			std::unordered_map<int, Item::SharedCheckpoint>::iterator c = core->getData()->checkpoints.find(static_cast<int>(params[2]));
-			if (c != core->getData()->checkpoints.end())
-			{
-				if (static_cast<int>(params[3]) & 0x40000000)
-				{
-					return c->second->extraExtras.erase(static_cast<int>(params[3]) & ~0xC0000000);
-				}
-				error = InvalidData;
-			}
-			else
-			{
-				error = InvalidId;
-			}
-			break;
-		}
-		case STREAMER_TYPE_RACE_CP:
-		{
-			std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r = core->getData()->raceCheckpoints.find(static_cast<int>(params[2]));
-			if (r != core->getData()->raceCheckpoints.end())
-			{
-				if (static_cast<int>(params[3]) & 0x40000000)
-				{
-					return r->second->extraExtras.erase(static_cast<int>(params[3]) & ~0xC0000000);
-				}
-				error = InvalidData;
-			}
-			else
-			{
-				error = InvalidId;
-			}
-			break;
-		}
-		case STREAMER_TYPE_MAP_ICON:
-		{
-			std::unordered_map<int, Item::SharedMapIcon>::iterator m = core->getData()->mapIcons.find(static_cast<int>(params[2]));
-			if (m != core->getData()->mapIcons.end())
-			{
-				if (static_cast<int>(params[3]) & 0x40000000)
-				{
-					return m->second->extraExtras.erase(static_cast<int>(params[3]) & ~0xC0000000);
-				}
-				error = InvalidData;
-			}
-			else
-			{
-				error = InvalidId;
-			}
-			break;
-		}
-		case STREAMER_TYPE_3D_TEXT_LABEL:
-		{
-			std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(static_cast<int>(params[2]));
-			if (t != core->getData()->textLabels.end())
-			{
-				if (static_cast<int>(params[3]) & 0x40000000)
-				{
-					return t->second->extraExtras.erase(static_cast<int>(params[3]) & ~0xC0000000);
-				}
-				error = InvalidData;
-			}
-			else
-			{
-				error = InvalidId;
-			}
-			break;
-		}
-		case STREAMER_TYPE_AREA:
-		{
-			std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[2]));
-			if (a != core->getData()->areas.end())
-			{
-				if (static_cast<int>(params[3]) & 0x40000000)
-				{
-					return a->second->extraExtras.erase(static_cast<int>(params[3]) & ~0xC0000000);
-				}
-				error = InvalidData;
-			}
-			else
-			{
-				error = InvalidId;
-			}
-			break;
-		}
-		case STREAMER_TYPE_ACTOR:
-		{
-			std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[2]));
-			if (a != core->getData()->actors.end())
-			{
-				if (static_cast<int>(params[3]) & 0x40000000)
-				{
-					return a->second->extraExtras.erase(static_cast<int>(params[3]) & ~0xC0000000);
-				}
-				error = InvalidData;
-			}
-			else
-			{
-				error = InvalidId;
-			}
-			break;
-		}
-		default:
-		{
-			error = InvalidType;
-			break;
-		}
-	}
-	switch (error)
-	{
-		case InvalidData:
-		{
-			Utility::logError("Streamer_RemoveIntData: Invalid data specified.");
-			break;
-		}
-		case InvalidId:
-		{
-			Utility::logError("Streamer_RemoveIntData: Invalid ID specified.");
-			break;
-		}
-		case InvalidType:
-		{
-			Utility::logError("Streamer_RemoveIntData: Invalid type specified.");
-			break;
-		}
-	}
-	return 0;
+		result = static_cast<cell>(item->extraExtras.erase(data & ~0xC0000000));
+	});
+	return finishLookup("Streamer_RemoveIntData", lookup, error, result);
 }
 
 int Manipulation::setIntData(AMX *amx, cell *params)
 {
 	int error = -1;
+	cell result = 0;
 	bool update = false;
 	switch (static_cast<int>(params[1]))
 	{
@@ -935,12 +535,12 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[2]));
 			if (o != core->getData()->objects.end())
 			{
+				if (setCommonIntData(o->second, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
+				{
+					return result;
+				}
 				switch (static_cast<int>(params[3]))
 				{
-					case AreaId:
-					{
-						return Utility::setFirstValueInContainer(o->second->areas, static_cast<int>(params[4])) != 0;
-					}
 					case AttachedObject:
 					{
 						if (static_cast<int>(params[4]) != INVALID_STREAMER_ID)
@@ -958,6 +558,7 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 							o->second->attach->positionOffset.setZero();
 							o->second->attach->rotation.setZero();
 							o->second->attach->syncRotation = true;
+							Utility::extendAttachedObjectStreamDistance(*o->second);
 							core->getStreamer()->attachedObjects.insert(o->second);
 							update = true;
 						}
@@ -967,6 +568,7 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 							{
 								if (o->second->attach->object != INVALID_STREAMER_ID)
 								{
+									Utility::restoreObjectStreamDistance(*o->second);
 									o->second->attach.reset();
 									core->getStreamer()->attachedObjects.erase(o->second);
 									core->getGrid()->removeObject(o->second, true);
@@ -1042,27 +644,10 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 						}
 						break;
 					}
-					case ExtraId:
-					{
-						return Utility::setFirstValueInContainer(o->second->extras, static_cast<int>(params[4])) != 0;
-					}
-					case InteriorId:
-					{
-						return Utility::setFirstValueInContainer(o->second->interiors, static_cast<int>(params[4])) != 0;
-					}
 					case ModelId:
 					{
 						o->second->modelId = static_cast<int>(params[4]);
 						update = true;
-						break;
-					}
-					case PlayerId:
-					{
-						return Utility::setFirstValueInContainer(o->second->players, static_cast<int>(params[4])) != 0;
-					}
-					case Priority:
-					{
-						o->second->priority = static_cast<int>(params[4]);
 						break;
 					}
 					case SyncRotation:
@@ -1077,17 +662,8 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 						}
 						break;
 					}
-					case WorldId:
-					{
-						return Utility::setFirstValueInContainer(o->second->worlds, static_cast<int>(params[4])) != 0;
-					}
 					default:
 					{
-						if (static_cast<int>(params[3]) & 0x40000000)
-						{
-							o->second->extraExtras[static_cast<int>(params[3]) & ~0xC0000000] = std::vector<int>(1, static_cast<int>(params[4]));
-							break;
-						}
 						error = InvalidData;
 						break;
 					}
@@ -1109,34 +685,17 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedPickup>::iterator p = core->getData()->pickups.find(static_cast<int>(params[2]));
 			if (p != core->getData()->pickups.end())
 			{
+				if (setCommonIntData(p->second, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
+				{
+					return result;
+				}
 				switch (static_cast<int>(params[3]))
 				{
-					case AreaId:
-					{
-						return Utility::setFirstValueInContainer(p->second->areas, static_cast<int>(params[4])) != 0;
-					}
-					case ExtraId:
-					{
-						return Utility::setFirstValueInContainer(p->second->extras, static_cast<int>(params[4])) != 0;
-					}
-					case InteriorId:
-					{
-						return Utility::setFirstValueInContainer(p->second->interiors, static_cast<int>(params[4])) != 0;
-					}
 					case ModelId:
 					{
 						p->second->modelId = static_cast<int>(params[4]);
 						update = true;
 						break;
-					}
-					case PlayerId:
-					{
-						return Utility::setFirstValueInContainer(p->second->players, static_cast<int>(params[4])) != 0;
-					}
-					case Priority:
-					{
-						p->second->priority = static_cast<int>(params[4]);
-						return 1;
 					}
 					case Type:
 					{
@@ -1144,19 +703,8 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 						update = true;
 						break;
 					}
-					case WorldId:
-					{
-						Utility::setFirstValueInContainer(p->second->worlds, static_cast<int>(params[4]));
-						Utility::ensureAnyWorld(p->second->worlds);
-						return 1;
-					}
 					default:
 					{
-						if (static_cast<int>(params[3]) & 0x40000000)
-						{
-							p->second->extraExtras[static_cast<int>(params[3]) & ~0xC0000000] = std::vector<int>(1, static_cast<int>(params[4]));
-							break;
-						}
 						error = InvalidData;
 						break;
 					}
@@ -1178,44 +726,11 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedCheckpoint>::iterator c = core->getData()->checkpoints.find(static_cast<int>(params[2]));
 			if (c != core->getData()->checkpoints.end())
 			{
-				switch (static_cast<int>(params[3]))
+				if (setCommonIntData(c->second, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
 				{
-					case AreaId:
-					{
-						return Utility::setFirstValueInContainer(c->second->areas, static_cast<int>(params[4])) != 0;
-					}
-					case ExtraId:
-					{
-						return Utility::setFirstValueInContainer(c->second->extras, static_cast<int>(params[4])) != 0;
-					}
-					case InteriorId:
-					{
-						return Utility::setFirstValueInContainer(c->second->interiors, static_cast<int>(params[4])) != 0;
-					}
-					case PlayerId:
-					{
-						return Utility::setFirstValueInContainer(c->second->players, static_cast<int>(params[4])) != 0;
-					}
-					case Priority:
-					{
-						c->second->priority = static_cast<int>(params[4]);
-						return 1;
-					}
-					case WorldId:
-					{
-						return Utility::setFirstValueInContainer(c->second->worlds, static_cast<int>(params[4])) != 0;
-					}
-					default:
-					{
-						if (static_cast<int>(params[3]) & 0x40000000)
-						{
-							c->second->extraExtras[static_cast<int>(params[3]) & ~0xC0000000] = std::vector<int>(1, static_cast<int>(params[4]));
-							break;
-						}
-						error = InvalidData;
-						break;
-					}
+					return result;
 				}
+				error = InvalidData;
 			}
 			else
 			{
@@ -1228,46 +743,20 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r = core->getData()->raceCheckpoints.find(static_cast<int>(params[2]));
 			if (r != core->getData()->raceCheckpoints.end())
 			{
+				if (setCommonIntData(r->second, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
+				{
+					return result;
+				}
 				switch (static_cast<int>(params[3]))
 				{
-					case AreaId:
-					{
-						return Utility::setFirstValueInContainer(r->second->areas, static_cast<int>(params[4])) != 0;
-					}
-					case ExtraId:
-					{
-						return Utility::setFirstValueInContainer(r->second->extras, static_cast<int>(params[4])) != 0;
-					}
-					case InteriorId:
-					{
-						return Utility::setFirstValueInContainer(r->second->interiors, static_cast<int>(params[4])) != 0;
-					}
-					case PlayerId:
-					{
-						return Utility::setFirstValueInContainer(r->second->players, static_cast<int>(params[4])) != 0;
-					}
-					case Priority:
-					{
-						r->second->priority = static_cast<int>(params[4]);
-						return 1;
-					}
 					case Type:
 					{
 						r->second->type = static_cast<int>(params[4]);
 						update = true;
 						break;
 					}
-					case WorldId:
-					{
-						return Utility::setFirstValueInContainer(r->second->worlds, static_cast<int>(params[4])) != 0;
-					}
 					default:
 					{
-						if (static_cast<int>(params[3]) & 0x40000000)
-						{
-							r->second->extraExtras[static_cast<int>(params[3]) & ~0xC0000000] = std::vector<int>(1, static_cast<int>(params[4]));
-							break;
-						}
 						error = InvalidData;
 						break;
 					}
@@ -1296,34 +785,17 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedMapIcon>::iterator m = core->getData()->mapIcons.find(static_cast<int>(params[2]));
 			if (m != core->getData()->mapIcons.end())
 			{
+				if (setCommonIntData(m->second, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
+				{
+					return result;
+				}
 				switch (static_cast<int>(params[3]))
 				{
-					case AreaId:
-					{
-						return Utility::setFirstValueInContainer(m->second->areas, static_cast<int>(params[4])) != 0;
-					}
 					case Color:
 					{
 						m->second->color = static_cast<int>(params[4]);
 						update = true;
 						break;
-					}
-					case ExtraId:
-					{
-						return Utility::setFirstValueInContainer(m->second->extras, static_cast<int>(params[4])) != 0;
-					}
-					case InteriorId:
-					{
-						return Utility::setFirstValueInContainer(m->second->interiors, static_cast<int>(params[4])) != 0;
-					}
-					case PlayerId:
-					{
-						return Utility::setFirstValueInContainer(m->second->players, static_cast<int>(params[4])) != 0;
-					}
-					case Priority:
-					{
-						m->second->priority = static_cast<int>(params[4]);
-						return 1;
 					}
 					case Style:
 					{
@@ -1337,17 +809,8 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 						update = true;
 						break;
 					}
-					case WorldId:
-					{
-						return Utility::setFirstValueInContainer(m->second->worlds, static_cast<int>(params[4])) != 0;
-					}
 					default:
 					{
-						if (static_cast<int>(params[3]) & 0x40000000)
-						{
-							m->second->extraExtras[static_cast<int>(params[3]) & ~0xC0000000] = std::vector<int>(1, static_cast<int>(params[4]));
-							break;
-						}
 						error = InvalidData;
 						break;
 					}
@@ -1369,12 +832,12 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(static_cast<int>(params[2]));
 			if (t != core->getData()->textLabels.end())
 			{
+				if (setCommonIntData(t->second, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
+				{
+					return result;
+				}
 				switch (static_cast<int>(params[3]))
 				{
-					case AreaId:
-					{
-						return Utility::setFirstValueInContainer(t->second->areas, static_cast<int>(params[4])) != 0;
-					}
 					case AttachedPlayer:
 					{
 						if (static_cast<int>(params[4]) != INVALID_PLAYER_ID)
@@ -1432,40 +895,14 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 						return 1;
 						break;
 					}
-					case ExtraId:
-					{
-						return Utility::setFirstValueInContainer(t->second->extras, static_cast<int>(params[4])) != 0;
-					}
-					case InteriorId:
-					{
-						return Utility::setFirstValueInContainer(t->second->interiors, static_cast<int>(params[4])) != 0;
-					}
-					case PlayerId:
-					{
-						return Utility::setFirstValueInContainer(t->second->players, static_cast<int>(params[4])) != 0;
-					}
-					case Priority:
-					{
-						t->second->priority = static_cast<int>(params[4]);
-						return 1;
-					}
 					case TestLOS:
 					{
 						t->second->testLOS = static_cast<int>(params[4]) != 0;
 						update = true;
 						break;
 					}
-					case WorldId:
-					{
-						return Utility::setFirstValueInContainer(t->second->worlds, static_cast<int>(params[4])) != 0;
-					}
 					default:
 					{
-						if (static_cast<int>(params[3]) & 0x40000000)
-						{
-							t->second->extraExtras[static_cast<int>(params[3]) & ~0xC0000000] = std::vector<int>(1, static_cast<int>(params[4]));
-							break;
-						}
 						error = InvalidData;
 						break;
 					}
@@ -1497,6 +934,10 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 				if (a->second->attach)
 				{
 					a->second->attach->sourceKnown = false;
+				}
+				if (setCommonIntData(a->second, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
+				{
+					return result;
 				}
 				switch (static_cast<int>(params[3]))
 				{
@@ -1559,34 +1000,8 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 						}
 						return 0;
 					}
-					case ExtraId:
-					{
-						return Utility::setFirstValueInContainer(a->second->extras, static_cast<int>(params[4])) != 0;
-					}
-					case InteriorId:
-					{
-						return Utility::setFirstValueInContainer(a->second->interiors, static_cast<int>(params[4])) != 0;
-					}
-					case PlayerId:
-					{
-						return Utility::setFirstValueInContainer(a->second->players, static_cast<int>(params[4])) != 0;
-					}
-					case Priority:
-					{
-						a->second->priority = static_cast<int>(params[4]);
-						break;
-					}
-					case WorldId:
-					{
-						return Utility::setFirstValueInContainer(a->second->worlds, static_cast<int>(params[4])) != 0;
-					}
 					default:
 					{
-						if (static_cast<int>(params[3]) & 0x40000000)
-						{
-							a->second->extraExtras[static_cast<int>(params[3]) & ~0xC0000000] = std::vector<int>(1, static_cast<int>(params[4]));
-							break;
-						}
 						error = InvalidData;
 						break;
 					}
@@ -1603,20 +1018,12 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[2]));
 			if (a != core->getData()->actors.end())
 			{
+				if (setCommonIntData(a->second, static_cast<int>(params[3]), static_cast<int>(params[4]), result))
+				{
+					return result;
+				}
 				switch (static_cast<int>(params[3]))
 				{
-					case AreaId:
-					{
-						return Utility::setFirstValueInContainer(a->second->areas, static_cast<int>(params[4])) != 0;
-					}
-					case ExtraId:
-					{
-						return Utility::setFirstValueInContainer(a->second->extras, static_cast<int>(params[4])) != 0;
-					}
-					case InteriorId:
-					{
-						return Utility::setFirstValueInContainer(a->second->interiors, static_cast<int>(params[4])) != 0;
-					}
 					case Invulnerable:
 					{
 						a->second->invulnerable = static_cast<int>(params[4]) != 0;
@@ -1629,28 +1036,8 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 						update = true;
 						break;
 					}
-					case PlayerId:
-					{
-						return Utility::setFirstValueInContainer(a->second->players, static_cast<int>(params[4])) != 0;
-					}
-					case Priority:
-					{
-						a->second->priority = static_cast<int>(params[4]);
-						return 1;
-					}
-					case WorldId:
-					{
-						Utility::setFirstValueInContainer(a->second->worlds, static_cast<int>(params[4]));
-						Utility::ensureAnyWorld(a->second->worlds);
-						return 1;
-					}
 					default:
 					{
-						if (static_cast<int>(params[3]) & 0x40000000)
-						{
-							a->second->extraExtras[static_cast<int>(params[3]) & ~0xC0000000] = std::vector<int>(1, static_cast<int>(params[4]));
-							break;
-						}
 						error = InvalidData;
 						break;
 					}
@@ -1673,23 +1060,5 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 			break;
 		}
 	}
-	switch (error)
-	{
-		case InvalidData:
-		{
-			Utility::logError("Streamer_SetIntData: Invalid data specified.");
-			break;
-		}
-		case InvalidId:
-		{
-			Utility::logError("Streamer_SetIntData: Invalid ID specified.");
-			break;
-		}
-		case InvalidType:
-		{
-			Utility::logError("Streamer_SetIntData: Invalid type specified.");
-			break;
-		}
-	}
-	return 0;
+	return reportError("Streamer_SetIntData", error);
 }

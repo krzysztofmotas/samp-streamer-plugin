@@ -289,6 +289,32 @@ void Utility::sendInternalActorsHealth(const Item::Actor &actor)
 	});
 }
 
+void Utility::extendAttachedObjectStreamDistance(Item::Object &object)
+{
+	std::unordered_map<int, Item::SharedObject>::iterator parent = core->getData()->objects.find(object.attach->object);
+	if (parent == core->getData()->objects.end())
+	{
+		return;
+	}
+	if (object.comparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF && parent->second->comparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF)
+	{
+		if (object.originalComparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
+		{
+			object.originalComparableStreamDistance = object.comparableStreamDistance;
+		}
+		object.comparableStreamDistance = parent->second->comparableStreamDistance + static_cast<float>(boost::geometry::comparable_distance(object.position, parent->second->position));
+	}
+}
+
+void Utility::restoreObjectStreamDistance(Item::Object &object)
+{
+	if (object.originalComparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF && object.comparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF)
+	{
+		object.comparableStreamDistance = object.originalComparableStreamDistance;
+		object.originalComparableStreamDistance = -1.0f;
+	}
+}
+
 void Utility::setObjectPosition(const Item::SharedObject &object, const Eigen::Vector3f &position)
 {
 	const Eigen::Vector3f previousPosition = object->position;
