@@ -405,7 +405,10 @@ cell AMX_NATIVE_CALL Natives::AttachDynamicObjectToObject(AMX *amx, cell *params
 			{
 				if (o->second->comparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF && p->second->comparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF)
 				{
-					o->second->originalComparableStreamDistance = o->second->comparableStreamDistance;
+					if (o->second->originalComparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
+					{
+						o->second->originalComparableStreamDistance = o->second->comparableStreamDistance;
+					}
 					o->second->comparableStreamDistance = p->second->comparableStreamDistance + static_cast<float>(boost::geometry::comparable_distance(o->second->position, p->second->position));
 				}
 			}
@@ -416,6 +419,7 @@ cell AMX_NATIVE_CALL Natives::AttachDynamicObjectToObject(AMX *amx, cell *params
 			if (o->second->originalComparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF && o->second->comparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF)
 			{
 				o->second->comparableStreamDistance = o->second->originalComparableStreamDistance;
+				o->second->originalComparableStreamDistance = -1.0f;
 			}
 			o->second->attach.reset();
 			core->getStreamer()->attachedObjects.erase(o->second);
@@ -533,6 +537,7 @@ cell AMX_NATIVE_CALL Natives::AttachDynamicObjectToVehicle(AMX *amx, cell *param
 cell AMX_NATIVE_CALL Natives::EditDynamicObject(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
+	ScopedItemSummaryRefresh summaryRefresh(STREAMER_TYPE_OBJECT, static_cast<int>(params[2]));
 	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
 	if (p != core->getData()->players.end())
 	{

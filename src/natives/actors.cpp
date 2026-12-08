@@ -272,17 +272,19 @@ cell AMX_NATIVE_CALL Natives::SetDynamicActorPos(AMX *amx, cell *params)
 	std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[1]));
 	if (a != core->getData()->actors.end())
 	{
+		const Eigen::Vector3f position = a->second->position;
 		a->second->position[0] = amx_ctof(params[2]);
 		a->second->position[1] = amx_ctof(params[3]);
 		a->second->position[2] = amx_ctof(params[4]);
-
+		if ((position[0] != a->second->position[0] || position[1] != a->second->position[1]) && a->second->cell)
+		{
+			core->getGrid()->removeActor(a->second, true);
+		}
 		for (std::unordered_set<int>::const_iterator w = a->second->worlds.begin(); w != a->second->worlds.end(); ++w)
 		{
 			std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(a->first, *w));
 			if (i != core->getData()->internalActors.end())
 			{
-				core->getGrid()->removeActor(a->second, true);
-
 				ompgdk::SetActorPos(i->second, a->second->position[0], a->second->position[1], a->second->position[2]);
 			}
 		}

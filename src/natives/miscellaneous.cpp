@@ -1016,6 +1016,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_IsItemVisible(AMX *amx, cell *params)
 				{
 					return 1;
 				}
+				return 0;
 			}
 			case STREAMER_TYPE_AREA:
 			{
@@ -1141,6 +1142,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_DestroyAllVisibleItems(AMX *amx, cell *pa
 					if (serverWide || (m != core->getData()->mapIcons.end() && m->second->amx == amx))
 					{
 						ompgdk::RemovePlayerMapIcon(p->first, i->second);
+						p->second.mapIconIdentifier.remove(i->second, p->second.internalMapIcons.size());
 						i = p->second.eraseInternalMapIcon(i);
 					}
 					else
@@ -1257,8 +1259,8 @@ cell AMX_NATIVE_CALL Natives::Streamer_CountVisibleItems(AMX *amx, cell *params)
 					{
 						return 1;
 					}
-					return 0;
 				}
+				return 0;
 			}
 			case STREAMER_TYPE_RACE_CP:
 			{
