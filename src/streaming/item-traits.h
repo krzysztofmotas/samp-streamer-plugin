@@ -123,6 +123,13 @@ namespace Streaming
 		static void recreate(Player &player, std::unordered_map<int, int>::iterator internalItem, const SharedItem &item);
 	};
 
+	struct ObjectMaterialCost
+	{
+		int bytes;
+		float work;
+		int messages;
+	};
+
 	struct ObjectTraits
 	{
 		typedef Item::Object ItemType;
@@ -163,6 +170,7 @@ namespace Streaming
 		static void destroy(Player &player, std::unordered_map<int, int>::iterator internalItem);
 		static bool create(Player &player, const SharedItem &item, StreamState &state);
 		static void recreate(Player &player, std::unordered_map<int, int>::iterator internalItem, const SharedItem &item);
+		static ObjectMaterialCost sendMaterials(Player &player, int internalId, const ItemType &item);
 
 		static inline float distance(const Eigen::Vector3f &position, const ItemType &item)
 		{

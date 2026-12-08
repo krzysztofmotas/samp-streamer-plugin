@@ -246,9 +246,11 @@ namespace Utility
 	template<typename T>
 	inline bool isContainerWithinContainer(const std::unordered_set<T> &mainContainer, const std::unordered_set<T> &overlappingContainer)
 	{
-		for (typename std::unordered_set<T>::const_iterator o = overlappingContainer.begin(); o != overlappingContainer.end(); ++o)
+		const std::unordered_set<T> &smaller = mainContainer.size() < overlappingContainer.size() ? mainContainer : overlappingContainer;
+		const std::unordered_set<T> &larger = mainContainer.size() < overlappingContainer.size() ? overlappingContainer : mainContainer;
+		for (typename std::unordered_set<T>::const_iterator s = smaller.begin(); s != smaller.end(); ++s)
 		{
-			if (mainContainer.find(*o) != mainContainer.end())
+			if (larger.find(*s) != larger.end())
 			{
 				return true;
 			}

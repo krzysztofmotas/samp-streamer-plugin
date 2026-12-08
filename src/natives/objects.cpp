@@ -18,6 +18,7 @@
 
 #include "../natives.h"
 #include "../core.h"
+#include "../streaming/item-traits.h"
 #include "../utility.h"
 
 cell AMX_NATIVE_CALL Natives::CreateDynamicObject(AMX *amx, cell *params)
@@ -378,17 +379,7 @@ cell AMX_NATIVE_CALL Natives::AttachDynamicObjectToObject(AMX *amx, cell *params
 				if (j != p->second.internalObjects.end())
 				{
 					ompgdk::AttachPlayerObjectToObject(p->first, i->second, j->second, o->second->attach->positionOffset[0], o->second->attach->positionOffset[1], o->second->attach->positionOffset[2], o->second->attach->rotation[0], o->second->attach->rotation[1], o->second->attach->rotation[2], o->second->attach->syncRotation);
-					for (std::unordered_map<int, Item::Object::Material>::iterator m = o->second->materials.begin(); m != o->second->materials.end(); ++m)
-					{
-						if (m->second.main)
-						{
-							ompgdk::SetPlayerObjectMaterial(p->first, i->second, m->first, m->second.main->modelId, m->second.main->txdFileName.c_str(), m->second.main->textureName.c_str(), m->second.main->materialColor);
-						}
-						else if (m->second.text)
-						{
-							ompgdk::SetPlayerObjectMaterialText(p->first, i->second, Utility::getMaterialTextForLanguage(m->second.text, p->second.language).c_str(), m->first, m->second.text->materialSize, m->second.text->fontFace.c_str(), m->second.text->fontSize, m->second.text->bold, m->second.text->fontColor, m->second.text->backColor, m->second.text->textAlignment);
-						}
-					}
+					Streaming::ObjectTraits::sendMaterials(p->second, i->second, *o->second);
 				}
 			}
 		}
@@ -448,17 +439,7 @@ cell AMX_NATIVE_CALL Natives::AttachDynamicObjectToPlayer(AMX *amx, cell *params
 			if (i != p->second.internalObjects.end())
 			{
 				ompgdk::AttachPlayerObjectToPlayer(p->first, i->second, o->second->attach->player, o->second->attach->positionOffset[0], o->second->attach->positionOffset[1], o->second->attach->positionOffset[2], o->second->attach->rotation[0], o->second->attach->rotation[1], o->second->attach->rotation[2]);
-				for (std::unordered_map<int, Item::Object::Material>::iterator m = o->second->materials.begin(); m != o->second->materials.end(); ++m)
-				{
-					if (m->second.main)
-					{
-						ompgdk::SetPlayerObjectMaterial(p->first, i->second, m->first, m->second.main->modelId, m->second.main->txdFileName.c_str(), m->second.main->textureName.c_str(), m->second.main->materialColor);
-					}
-					else if (m->second.text)
-					{
-						ompgdk::SetPlayerObjectMaterialText(p->first, i->second, Utility::getMaterialTextForLanguage(m->second.text, p->second.language).c_str(), m->first, m->second.text->materialSize, m->second.text->fontFace.c_str(), m->second.text->fontSize, m->second.text->bold, m->second.text->fontColor, m->second.text->backColor, m->second.text->textAlignment);
-					}
-				}
+				Streaming::ObjectTraits::sendMaterials(p->second, i->second, *o->second);
 			}
 		}
 		if (static_cast<int>(params[2]) != INVALID_PLAYER_ID)
@@ -500,17 +481,7 @@ cell AMX_NATIVE_CALL Natives::AttachDynamicObjectToVehicle(AMX *amx, cell *param
 			if (i != p->second.internalObjects.end())
 			{
 				ompgdk::AttachPlayerObjectToVehicle(p->first, i->second, o->second->attach->vehicle, o->second->attach->positionOffset[0], o->second->attach->positionOffset[1], o->second->attach->positionOffset[2], o->second->attach->rotation[0], o->second->attach->rotation[1], o->second->attach->rotation[2]);
-				for (std::unordered_map<int, Item::Object::Material>::iterator m = o->second->materials.begin(); m != o->second->materials.end(); ++m)
-				{
-					if (m->second.main)
-					{
-						ompgdk::SetPlayerObjectMaterial(p->first, i->second, m->first, m->second.main->modelId, m->second.main->txdFileName.c_str(), m->second.main->textureName.c_str(), m->second.main->materialColor);
-					}
-					else if (m->second.text)
-					{
-						ompgdk::SetPlayerObjectMaterialText(p->first, i->second, Utility::getMaterialTextForLanguage(m->second.text, p->second.language).c_str(), m->first, m->second.text->materialSize, m->second.text->fontFace.c_str(), m->second.text->fontSize, m->second.text->bold, m->second.text->fontColor, m->second.text->backColor, m->second.text->textAlignment);
-					}
-				}
+				Streaming::ObjectTraits::sendMaterials(p->second, i->second, *o->second);
 			}
 		}
 		if (static_cast<int>(params[2]) != INVALID_VEHICLE_ID)
@@ -596,19 +567,16 @@ cell AMX_NATIVE_CALL Natives::RemoveDynamicObjectMaterial(AMX *amx, cell *params
 		std::unordered_map<int, Item::Object::Material>::iterator m = o->second->materials.find(static_cast<int>(params[2]));
 		if (m != o->second->materials.end())
 		{
-			int index = static_cast<int>(params[2]);
-			o->second->materials[index].main.reset();
-
-			for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
+			if (!m->second.main)
 			{
-				std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->first);
-				if (i != p->second.internalObjects.end())
-				{
-					ompgdk::DestroyPlayerObject(p->first, i->second);
-					p->second.eraseInternalObject(i);
-					core->getStreamer()->startManualUpdate(p->second, STREAMER_TYPE_OBJECT);
-				}
+				return 1;
 			}
+			m->second.main.reset();
+			if (!m->second.text)
+			{
+				o->second->materials.erase(m);
+			}
+			Streaming::recreateForViewers<Streaming::ObjectTraits>(o->second);
 			return 1;
 		}
 	}
@@ -690,19 +658,16 @@ cell AMX_NATIVE_CALL Natives::RemoveDynamicObjectMaterialText(AMX *amx, cell *pa
 		std::unordered_map<int, Item::Object::Material>::iterator m = o->second->materials.find(static_cast<int>(params[2]));
 		if (m != o->second->materials.end())
 		{
-			int index = static_cast<int>(params[2]);
-			o->second->materials[index].text.reset();
-
-			for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
+			if (!m->second.text)
 			{
-				std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->first);
-				if (i != p->second.internalObjects.end())
-				{
-					ompgdk::DestroyPlayerObject(p->first, i->second);
-					p->second.eraseInternalObject(i);
-					core->getStreamer()->startManualUpdate(p->second, STREAMER_TYPE_OBJECT);
-				}
+				return 1;
 			}
+			m->second.text.reset();
+			if (!m->second.main)
+			{
+				o->second->materials.erase(m);
+			}
+			Streaming::recreateForViewers<Streaming::ObjectTraits>(o->second);
 			return 1;
 		}
 	}

@@ -451,16 +451,13 @@ bool Utility::setRadiusMultiplier(int type, float value, int playerid)
 
 void Utility::processPendingDestroyedActors()
 {
-	if (!core->getData()->destroyedActors.empty())
+	std::vector<int> destroyedActors;
+	destroyedActors.swap(core->getData()->destroyedActors);
+	for (std::vector<int>::const_iterator a = destroyedActors.begin(); a != destroyedActors.end(); ++a)
 	{
-		std::vector<int>::iterator a = core->getData()->destroyedActors.begin();
-		while (a != core->getData()->destroyedActors.end())
+		if (ompgdk::IsValidActor(*a))
 		{
-			if (ompgdk::IsValidActor(*a))
-			{
-				ompgdk::DestroyActor(*a);
-			}
-			a = core->getData()->destroyedActors.erase(a);
+			ompgdk::DestroyActor(*a);
 		}
 	}
 }

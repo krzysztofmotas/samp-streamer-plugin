@@ -108,15 +108,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetDistanceToItem(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[5]));
 			if (a != core->getData()->areas.end())
 			{
-				std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> areaPosition;
-				if (a->second->attach)
-				{
-					areaPosition = a->second->attach->position;
-				}
-				else
-				{
-					areaPosition = a->second->position;
-				}
+				const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &areaPosition = a->second->attach ? a->second->attach->position : a->second->position;
 				switch (a->second->type)
 				{
 					case STREAMER_AREA_TYPE_CIRCLE:
@@ -208,18 +200,8 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetDistanceToAreaBoundary(AMX *amx, cell 
 	{
 		return 0;
 	}
-	std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> areaPosition;
-	Eigen::Vector2f height = Eigen::Vector2f::Zero();
-	if (a->second->attach)
-	{
-		areaPosition = a->second->attach->position;
-		height = a->second->attach->height;
-	}
-	else
-	{
-		areaPosition = a->second->position;
-		height = a->second->height;
-	}
+	const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &areaPosition = a->second->attach ? a->second->attach->position : a->second->position;
+	const Eigen::Vector2f &height = a->second->attach ? a->second->attach->height : a->second->height;
 	Eigen::Vector2f point2d(amx_ctof(params[1]), amx_ctof(params[2]));
 	float z = amx_ctof(params[3]);
 	float distance = 0.0f;
@@ -1883,15 +1865,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetItemPos(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[2]));
 			if (a != core->getData()->areas.end())
 			{
-				std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> areaPosition;
-				if (a->second->attach)
-				{
-					areaPosition = a->second->attach->position;
-				}
-				else
-				{
-					areaPosition = a->second->position;
-				}
+				const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &areaPosition = a->second->attach ? a->second->attach->position : a->second->position;
 				switch (a->second->type)
 				{
 					case STREAMER_AREA_TYPE_CIRCLE:

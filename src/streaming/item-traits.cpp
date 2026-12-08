@@ -55,6 +55,30 @@ void Streaming::ObjectTraits::destroy(Player &player, std::unordered_map<int, in
 	player.eraseInternalObject(internalItem);
 }
 
+Streaming::ObjectMaterialCost Streaming::ObjectTraits::sendMaterials(Player &player, int internalId, const ItemType &item)
+{
+	ObjectMaterialCost cost = { 0, 0.0f, 0 };
+	for (std::unordered_map<int, Item::Object::Material>::const_iterator m = item.materials.begin(); m != item.materials.end(); ++m)
+	{
+		if (m->second.main)
+		{
+			ompgdk::SetPlayerObjectMaterial(player.playerId, internalId, m->first, m->second.main->modelId, m->second.main->txdFileName.c_str(), m->second.main->textureName.c_str(), m->second.main->materialColor);
+			cost.bytes += StreamCost::MATERIAL_BYTES + static_cast<int>(m->second.main->txdFileName.length() + m->second.main->textureName.length());
+			cost.work += StreamCost::MATERIAL_WORK;
+			++cost.messages;
+		}
+		else if (m->second.text)
+		{
+			const std::string &text = Utility::getMaterialTextForLanguage(m->second.text, player.language);
+			ompgdk::SetPlayerObjectMaterialText(player.playerId, internalId, text.c_str(), m->first, m->second.text->materialSize, m->second.text->fontFace.c_str(), m->second.text->fontSize, m->second.text->bold, m->second.text->fontColor, m->second.text->backColor, m->second.text->textAlignment);
+			cost.bytes += StreamCost::MATERIAL_TEXT_BYTES + static_cast<int>(m->second.text->fontFace.length() + text.length());
+			cost.work += StreamCost::MATERIAL_TEXT_WORK;
+			++cost.messages;
+		}
+	}
+	return cost;
+}
+
 static int sendObject(Player &player, const Item::Object &item, int internalBaseId)
 {
 	NetworkPacer *pacer = core->getNetworkPacer();
@@ -72,27 +96,10 @@ static int sendObject(Player &player, const Item::Object &item, int internalBase
 		}
 		return INVALID_OBJECT_ID;
 	}
-	int bytes = StreamCost::CREATE_OBJECT_BYTES;
-	float work = StreamCost::CREATE_WORK;
-	int messages = 1;
-	for (std::unordered_map<int, Item::Object::Material>::const_iterator m = item.materials.begin(); m != item.materials.end(); ++m)
-	{
-		if (m->second.main)
-		{
-			ompgdk::SetPlayerObjectMaterial(player.playerId, internalId, m->first, m->second.main->modelId, m->second.main->txdFileName.c_str(), m->second.main->textureName.c_str(), m->second.main->materialColor);
-			bytes += StreamCost::MATERIAL_BYTES + static_cast<int>(m->second.main->txdFileName.length() + m->second.main->textureName.length());
-			work += StreamCost::MATERIAL_WORK;
-			++messages;
-		}
-		else if (m->second.text)
-		{
-			const std::string &text = Utility::getMaterialTextForLanguage(m->second.text, player.language);
-			ompgdk::SetPlayerObjectMaterialText(player.playerId, internalId, text.c_str(), m->first, m->second.text->materialSize, m->second.text->fontFace.c_str(), m->second.text->fontSize, m->second.text->bold, m->second.text->fontColor, m->second.text->backColor, m->second.text->textAlignment);
-			bytes += StreamCost::MATERIAL_TEXT_BYTES + static_cast<int>(m->second.text->fontFace.length() + text.length());
-			work += StreamCost::MATERIAL_TEXT_WORK;
-			++messages;
-		}
-	}
+	const Streaming::ObjectMaterialCost materialCost = Streaming::ObjectTraits::sendMaterials(player, internalId, item);
+	int bytes = StreamCost::CREATE_OBJECT_BYTES + materialCost.bytes;
+	float work = StreamCost::CREATE_WORK + materialCost.work;
+	int messages = 1 + materialCost.messages;
 	// The inlined CreateObject only goes out here, so attach and move RPCs must come after
 	if (inlineMaterials)
 	{
