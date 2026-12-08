@@ -86,6 +86,92 @@ static int withItems(int type, int data, int &error, F &&callback)
 	return 0;
 }
 
+template<typename T, typename F>
+static int withArrayData(T &items, int id, int data, bool createCustom, int &error, F &&callback)
+{
+	typename T::iterator i = items.find(id);
+	if (i == items.end())
+	{
+		error = InvalidId;
+		return 0;
+	}
+	switch (data)
+	{
+		case AreaId:
+		{
+			return callback(i->second->areas);
+		}
+		case ExtraId:
+		{
+			return callback(i->second->extras);
+		}
+		case InteriorId:
+		{
+			return callback(i->second->interiors);
+		}
+		case PlayerId:
+		{
+			return callback(i->second->players);
+		}
+		case WorldId:
+		{
+			return callback(i->second->worlds);
+		}
+	}
+	if (data & 0x40000000)
+	{
+		const int key = data & ~0xC0000000;
+		if (createCustom)
+		{
+			std::vector<int> &values = i->second->extraExtras[key];
+			values.clear();
+			return callback(values);
+		}
+		std::unordered_map<int, std::vector<int> >::iterator p = i->second->extraExtras.find(key);
+		if (p != i->second->extraExtras.end())
+		{
+			return callback(p->second);
+		}
+	}
+	error = InvalidData;
+	return 0;
+}
+
+enum ArrayDataAccess
+{
+	ARRAY_DATA_READ,
+	ARRAY_DATA_MODIFY,
+	ARRAY_DATA_REPLACE
+};
+
+template<typename F>
+static int withItemArrayData(cell *params, ArrayDataAccess access, int &error, F &&callback)
+{
+	const int id = static_cast<int>(params[2]);
+	const int data = static_cast<int>(params[3]);
+	return withItems(static_cast<int>(params[1]), data, error, [&](auto &items)
+	{
+		const int result = withArrayData(items, id, data, access == ARRAY_DATA_REPLACE, error, callback);
+		if (access != ARRAY_DATA_READ)
+		{
+			ensureItemAnyWorld(items, id, data);
+		}
+		return result;
+	});
+}
+
+template<size_t N>
+static int arrayDataSize(const std::bitset<N> &values)
+{
+	return static_cast<int>(values.count());
+}
+
+template<typename T>
+static int arrayDataSize(const T &values)
+{
+	return static_cast<int>(values.size());
+}
+
 static int finishArrayData(const char *native, int error, int result)
 {
 	if (error < 0)
@@ -98,9 +184,9 @@ static int finishArrayData(const char *native, int error, int result)
 int Manipulation::getArrayData(AMX *amx, cell *params)
 {
 	int error = -1;
-	const int result = withItems(static_cast<int>(params[1]), static_cast<int>(params[3]), error, [&](auto &items)
+	const int result = withItemArrayData(params, ARRAY_DATA_READ, error, [&](const auto &values)
 	{
-		return getArrayDataForItem(items, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
+		return Utility::convertContainerToArray(amx, params[4], params[5], values) != 0;
 	});
 	return finishArrayData("Streamer_GetArrayData", error, result);
 }
@@ -108,11 +194,9 @@ int Manipulation::getArrayData(AMX *amx, cell *params)
 int Manipulation::setArrayData(AMX *amx, cell *params)
 {
 	int error = -1;
-	const int result = withItems(static_cast<int>(params[1]), static_cast<int>(params[3]), error, [&](auto &items)
+	const int result = withItemArrayData(params, ARRAY_DATA_REPLACE, error, [&](auto &values)
 	{
-		const int set = setArrayDataForItem(items, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
-		ensureItemAnyWorld(items, static_cast<int>(params[2]), static_cast<int>(params[3]));
-		return set;
+		return Utility::convertArrayToContainer(amx, params[4], params[5], values) != 0;
 	});
 	return finishArrayData("Streamer_SetArrayData", error, result);
 }
@@ -120,9 +204,9 @@ int Manipulation::setArrayData(AMX *amx, cell *params)
 int Manipulation::isInArrayData(AMX *amx, cell *params)
 {
 	int error = -1;
-	const int result = withItems(static_cast<int>(params[1]), static_cast<int>(params[3]), error, [&](auto &items)
+	const int result = withItemArrayData(params, ARRAY_DATA_READ, error, [&](const auto &values)
 	{
-		return isInArrayDataForItem(items, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
+		return Utility::isInContainer(values, static_cast<int>(params[4])) != 0;
 	});
 	return finishArrayData("Streamer_IsInArrayData", error, result);
 }
@@ -130,9 +214,9 @@ int Manipulation::isInArrayData(AMX *amx, cell *params)
 int Manipulation::appendArrayData(AMX *amx, cell *params)
 {
 	int error = -1;
-	const int result = withItems(static_cast<int>(params[1]), static_cast<int>(params[3]), error, [&](auto &items)
+	const int result = withItemArrayData(params, ARRAY_DATA_MODIFY, error, [&](auto &values)
 	{
-		return appendArrayDataForItem(items, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
+		return Utility::addToContainer(values, static_cast<int>(params[4])) != 0;
 	});
 	return finishArrayData("Streamer_AppendArrayData", error, result);
 }
@@ -140,11 +224,9 @@ int Manipulation::appendArrayData(AMX *amx, cell *params)
 int Manipulation::removeArrayData(AMX *amx, cell *params)
 {
 	int error = -1;
-	const int result = withItems(static_cast<int>(params[1]), static_cast<int>(params[3]), error, [&](auto &items)
+	const int result = withItemArrayData(params, ARRAY_DATA_MODIFY, error, [&](auto &values)
 	{
-		const int removed = removeArrayDataForItem(items, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-		ensureItemAnyWorld(items, static_cast<int>(params[2]), static_cast<int>(params[3]));
-		return removed;
+		return Utility::removeFromContainer(values, static_cast<int>(params[4])) != 0;
 	});
 	return finishArrayData("Streamer_RemoveArrayData", error, result);
 }
@@ -152,9 +234,15 @@ int Manipulation::removeArrayData(AMX *amx, cell *params)
 int Manipulation::getArrayDataLength(AMX *amx, cell *params)
 {
 	int error = -1;
-	const int result = withItems(static_cast<int>(params[1]), static_cast<int>(params[3]), error, [&](auto &items)
+	const int data = static_cast<int>(params[3]);
+	const int result = withItemArrayData(params, ARRAY_DATA_READ, error, [&](const auto &values)
 	{
-		return getArrayDataLengthForItem(items, static_cast<int>(params[2]), static_cast<int>(params[3]), error);
+		const int size = arrayDataSize(values);
+		if (size || data == ExtraId || data == PlayerId)
+		{
+			return size;
+		}
+		return -1;
 	});
 	return finishArrayData("Streamer_GetArrayDataLength", error, result);
 }
