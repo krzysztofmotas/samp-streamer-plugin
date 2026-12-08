@@ -593,14 +593,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetItemStreamerID(AMX *amx, cell *params)
 	{
 		case STREAMER_TYPE_ACTOR:
 		{
-			for (std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.begin(); i != core->getData()->internalActors.end(); ++i)
-			{
-				if (i->second == static_cast<int>(params[3]))
-				{
-					return i->first.first;
-				}
-			}
-			return INVALID_STREAMER_ID;
+			return Utility::findActorByInternalId(static_cast<int>(params[3]));
 		}
 	}
 	Player *p = Utility::findPlayer(static_cast<int>(params[1]));
@@ -1991,16 +1984,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_SetItemPos(AMX *amx, cell *params)
 			const Item::SharedActor &a = Utility::findItem<STREAMER_TYPE_ACTOR>(static_cast<int>(params[2]));
 			if (a)
 			{
-				Eigen::Vector3f position = a->position;
-				a->position = newpos;
-				if (position[0] != a->position[0] || position[1] != a->position[1])
-				{
-					if (a->cell)
-					{
-						core->getGrid()->removeActor(a, true);
-					}
-				}
-				Utility::recreateInternalActors(*a);
+				Utility::setActorPosition(a, newpos, true);
 				return 1;
 			}
 			break;

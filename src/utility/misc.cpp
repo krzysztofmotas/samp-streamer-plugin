@@ -301,22 +301,9 @@ void Utility::sendObjectRotation(const Item::Object &object)
 	});
 }
 
-template<typename F>
-static void forEachInternalActor(const Item::Actor &actor, F callback)
-{
-	for (std::unordered_set<int>::const_iterator w = actor.worlds.begin(); w != actor.worlds.end(); ++w)
-	{
-		std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(actor.actorId, *w));
-		if (i != core->getData()->internalActors.end())
-		{
-			callback(i->second);
-		}
-	}
-}
-
 void Utility::sendInternalActorsPosition(const Item::Actor &actor)
 {
-	forEachInternalActor(actor, [&](int internalId)
+	forEachInternalActor(actor, [&](int internalId, int)
 	{
 		ompgdk::SetActorPos(internalId, actor.position[0], actor.position[1], actor.position[2]);
 	});
@@ -324,7 +311,7 @@ void Utility::sendInternalActorsPosition(const Item::Actor &actor)
 
 void Utility::sendInternalActorsHealth(const Item::Actor &actor)
 {
-	forEachInternalActor(actor, [&](int internalId)
+	forEachInternalActor(actor, [&](int internalId, int)
 	{
 		ompgdk::SetActorHealth(internalId, actor.health);
 	});
@@ -399,15 +386,27 @@ void Utility::restartObjectMove(Item::Object &object)
 
 void Utility::recreateInternalActors(const Item::Actor &actor)
 {
-	for (std::unordered_set<int>::const_iterator w = actor.worlds.begin(); w != actor.worlds.end(); ++w)
+	forEachInternalActor(actor, [&](int &internalId, int worldId)
 	{
-		std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(actor.actorId, *w));
-		if (i != core->getData()->internalActors.end())
-		{
-			ompgdk::DestroyActor(i->second);
-			i->second = createInternalActor(actor, *w);
-		}
+		ompgdk::DestroyActor(internalId);
+		internalId = createInternalActor(actor, worldId);
+	});
+}
+
+void Utility::setActorPosition(const Item::SharedActor &actor, const Eigen::Vector3f &position, bool recreate)
+{
+	const Eigen::Vector3f previousPosition = actor->position;
+	actor->position = position;
+	if ((previousPosition[0] != actor->position[0] || previousPosition[1] != actor->position[1]) && actor->cell)
+	{
+		core->getGrid()->removeActor(actor, true);
 	}
+	if (recreate)
+	{
+		recreateInternalActors(*actor);
+		return;
+	}
+	sendInternalActorsPosition(*actor);
 }
 
 std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator Utility::destroyRaceCheckpoint(std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r)

@@ -44,6 +44,7 @@ namespace Utility
 	void sendInternalActorsPosition(const Item::Actor &actor);
 	void sendInternalActorsHealth(const Item::Actor &actor);
 	void recreateInternalActors(const Item::Actor &actor);
+	void setActorPosition(const Item::SharedActor &actor, const Eigen::Vector3f &position, bool recreate);
 	std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator destroyRaceCheckpoint(std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r);
 	std::unordered_map<int, Item::SharedTextLabel>::iterator destroyTextLabel(std::unordered_map<int, Item::SharedTextLabel>::iterator t);
 

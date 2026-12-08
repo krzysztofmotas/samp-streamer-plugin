@@ -14,6 +14,7 @@ Fork of the SA-MP/open.mp streamer plugin used by the PMS server. C++17, built w
 Item lookup and lifecycle, `src/utility/item-lookup.h`:
 - `ItemContainer<STREAMER_TYPE_*>`: per type container, id field, grid insertion and destroy function. Add new per type knowledge here instead of a new `switch (type)`.
 - `forEachViewer(&Player::internalObjects, id, callback(Player &, int internalId))` for every "players who see this item" loop; `forEachPlayerWithLanguage` adds a language filter.
+- Actors are global per world, not per player: `forEachInternalActor(actor, callback(int &internalId, int worldId))` walks their internal actors, `findActorByInternalId` maps an internal ID back, `setActorPosition(actor, position, recreate)` moves one and reassigns its cell. Actors never stream to NPCs, so the bench cannot reach their internal paths.
 - `findPlayer(id)` returns `Player *` or `nullptr`; `findItem<Type>(id)` returns a reference to the `Shared*` in the container or an empty one. Start with `if (!item) return ...;` instead of nesting the whole function under `if (it != end())`.
 - `withItem<Types...>`, `withAnyItem`, `withStreamedItem`, `withCallbackItem` dispatch a runtime type to a generic lambda; `finishItemLookup` logs an invalid type.
 - `isValidItem<Type>`, `destroyItem<Type>`, `canCreateItem<Type>`, `newItem<Type>(amx)`, `registerItem<Type>(item)` cover `IsValid*`, `Destroy*` and the start and end of every `Create*` native.

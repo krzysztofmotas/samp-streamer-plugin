@@ -153,6 +153,31 @@ namespace Utility
 		}
 	}
 
+	template<typename F>
+	inline void forEachInternalActor(const Item::Actor &actor, F callback)
+	{
+		for (std::unordered_set<int>::const_iterator w = actor.worlds.begin(); w != actor.worlds.end(); ++w)
+		{
+			std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(actor.actorId, *w));
+			if (i != core->getData()->internalActors.end())
+			{
+				callback(i->second, *w);
+			}
+		}
+	}
+
+	inline int findActorByInternalId(int internalId)
+	{
+		for (std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.begin(); i != core->getData()->internalActors.end(); ++i)
+		{
+			if (i->second == internalId)
+			{
+				return i->first.first;
+			}
+		}
+		return INVALID_STREAMER_ID;
+	}
+
 	inline Player *findPlayer(int playerId)
 	{
 		std::unordered_map<int, Player>::iterator p = core->getData()->players.find(playerId);
