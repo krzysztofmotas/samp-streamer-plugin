@@ -530,22 +530,13 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetItemInternalID(AMX *amx, cell *params)
 	{
 		case STREAMER_TYPE_ACTOR:
 		{
-			int actorId = static_cast<int>(params[3]);
-			std::unordered_map<int, Item::SharedActor>::iterator actor = core->getData()->actors.find(actorId);
-			if (actor == core->getData()->actors.end())
+			std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
+			if (p == core->getData()->players.end() || core->getData()->actors.find(static_cast<int>(params[3])) == core->getData()->actors.end())
 			{
 				return INVALID_ACTOR_ID;
 			}
-			const Item::SharedActor &a = actor->second;
-			for (std::unordered_set<int>::const_iterator w = a->worlds.begin(); w != a->worlds.end(); ++w)
-			{
-				std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(actorId, *w));
-				if (i != core->getData()->internalActors.end())
-				{
-					return static_cast<cell>(i->second);
-				}
-			}
-			return INVALID_ACTOR_ID;
+			const int internalId = Utility::findPlayerInternalActor(static_cast<int>(params[3]), p->second);
+			return static_cast<cell>(internalId);
 		}
 	}
 	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
@@ -728,22 +719,13 @@ cell AMX_NATIVE_CALL Natives::Streamer_IsItemVisible(AMX *amx, cell *params)
 	{
 		case STREAMER_TYPE_ACTOR:
 		{
-			int actorId = static_cast<int>(params[3]);
-			std::unordered_map<int, Item::SharedActor>::iterator actor = core->getData()->actors.find(actorId);
-			if (actor == core->getData()->actors.end())
+			std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
+			if (p == core->getData()->players.end() || core->getData()->actors.find(static_cast<int>(params[3])) == core->getData()->actors.end())
 			{
 				return 0;
 			}
-			const Item::SharedActor &a = actor->second;
-			for (std::unordered_set<int>::const_iterator w = a->worlds.begin(); w != a->worlds.end(); ++w)
-			{
-				std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(actorId, *w));
-				if (i != core->getData()->internalActors.end())
-				{
-					return 1;
-				}
-			}
-			return 0;
+			const int internalId = Utility::findPlayerInternalActor(static_cast<int>(params[3]), p->second);
+			return static_cast<cell>(internalId != INVALID_ACTOR_ID);
 		}
 	}
 	std::unordered_map<int, Player>::iterator p = core->getData()->players.find(static_cast<int>(params[1]));
@@ -1458,7 +1440,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetNearbyItems(AMX *amx, cell *params)
 			{
 				for (std::vector<Item::SharedObject>::const_iterator o = (*p)->objects.get().begin(); o != (*p)->objects.get().end(); ++o)
 				{
-					if (worldId == -1 || (*o)->worlds.find(worldId) != (*o)->worlds.end())
+					if (Utility::isItemInWorld((*o)->worlds, worldId))
 					{
 						float distance = 0.0f;
 						if ((*o)->attach)
@@ -1484,7 +1466,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetNearbyItems(AMX *amx, cell *params)
 			{
 				for (std::vector<Item::SharedPickup>::const_iterator q = (*p)->pickups.get().begin(); q != (*p)->pickups.get().end(); ++q)
 				{
-					if (worldId == -1 || (*q)->worlds.find(worldId) != (*q)->worlds.end())
+					if (Utility::isItemInWorld((*q)->worlds, worldId))
 					{
 						float distance = static_cast<float>(boost::geometry::comparable_distance(position3d, (*q)->position));
 						if (distance < range)
@@ -1502,7 +1484,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetNearbyItems(AMX *amx, cell *params)
 			{
 				for (std::vector<Item::SharedCheckpoint>::const_iterator c = (*p)->checkpoints.get().begin(); c != (*p)->checkpoints.get().end(); ++c)
 				{
-					if (worldId == -1 || (*c)->worlds.find(worldId) != (*c)->worlds.end())
+					if (Utility::isItemInWorld((*c)->worlds, worldId))
 					{
 						float distance = static_cast<float>(boost::geometry::comparable_distance(position3d, (*c)->position));
 						if (distance < range)
@@ -1520,7 +1502,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetNearbyItems(AMX *amx, cell *params)
 			{
 				for (std::vector<Item::SharedRaceCheckpoint>::const_iterator r = (*p)->raceCheckpoints.get().begin(); r != (*p)->raceCheckpoints.get().end(); ++r)
 				{
-					if (worldId == -1 || (*r)->worlds.find(worldId) != (*r)->worlds.end())
+					if (Utility::isItemInWorld((*r)->worlds, worldId))
 					{
 						float distance = static_cast<float>(boost::geometry::comparable_distance(position3d, (*r)->position));
 						if (distance < range)
@@ -1538,7 +1520,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetNearbyItems(AMX *amx, cell *params)
 			{
 				for (std::vector<Item::SharedMapIcon>::const_iterator m = (*p)->mapIcons.get().begin(); m != (*p)->mapIcons.get().end(); ++m)
 				{
-					if (worldId == -1 || (*m)->worlds.find(worldId) != (*m)->worlds.end())
+					if (Utility::isItemInWorld((*m)->worlds, worldId))
 					{
 						float distance = static_cast<float>(boost::geometry::comparable_distance(position3d, (*m)->position));
 						if (distance < range)
@@ -1556,7 +1538,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetNearbyItems(AMX *amx, cell *params)
 			{
 				for (std::vector<Item::SharedTextLabel>::const_iterator t = (*p)->textLabels.get().begin(); t != (*p)->textLabels.get().end(); ++t)
 				{
-					if (worldId == -1 || (*t)->worlds.find(worldId) != (*t)->worlds.end())
+					if (Utility::isItemInWorld((*t)->worlds, worldId))
 					{
 						float distance = static_cast<float>(boost::geometry::comparable_distance(position3d, (*t)->position));
 						if (distance < range)
@@ -1574,7 +1556,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetNearbyItems(AMX *amx, cell *params)
 			{
 				for (std::vector<Item::SharedArea>::const_iterator a = (*p)->areas.get().begin(); a != (*p)->areas.get().end(); ++a)
 				{
-					if (worldId == -1 || (*a)->worlds.find(worldId) != (*a)->worlds.end())
+					if (Utility::isItemInWorld((*a)->worlds, worldId))
 					{
 						const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &position = (*a)->position;
 						float distance = 0.0f;
@@ -1583,7 +1565,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetNearbyItems(AMX *amx, cell *params)
 							case STREAMER_AREA_TYPE_CIRCLE:
 							case STREAMER_AREA_TYPE_CYLINDER:
 							{
-								distance = static_cast<float>(boost::geometry::distance(position2d, std::get<Eigen::Vector2f>(position)));
+								distance = static_cast<float>(boost::geometry::comparable_distance(position2d, std::get<Eigen::Vector2f>(position)));
 								break;
 							}
 							case STREAMER_AREA_TYPE_SPHERE:
@@ -1625,7 +1607,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetNearbyItems(AMX *amx, cell *params)
 			{
 				for (std::vector<Item::SharedActor>::const_iterator a = (*p)->actors.get().begin(); a != (*p)->actors.get().end(); ++a)
 				{
-					if (worldId == -1 || (*a)->worlds.find(worldId) != (*a)->worlds.end())
+					if (Utility::isItemInWorld((*a)->worlds, worldId))
 					{
 						float distance = static_cast<float>(boost::geometry::comparable_distance(position3d, (*a)->position));
 						if (distance < range)

@@ -147,6 +147,20 @@ int Utility::createInternalActor(const Item::Actor &actor, int worldId)
 	return internalId;
 }
 
+int Utility::findPlayerInternalActor(int actorId, const Player &player)
+{
+	const int worldIds[] = { player.worldId, -1 };
+	for (const int worldId : worldIds)
+	{
+		std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(actorId, worldId));
+		if (i != core->getData()->internalActors.end())
+		{
+			return i->second;
+		}
+	}
+	return INVALID_ACTOR_ID;
+}
+
 void Utility::recreateInternalActors(const Item::Actor &actor)
 {
 	for (std::unordered_set<int>::const_iterator w = actor.worlds.begin(); w != actor.worlds.end(); ++w)

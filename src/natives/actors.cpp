@@ -82,18 +82,14 @@ cell AMX_NATIVE_CALL Natives::IsDynamicActorStreamedIn(AMX *amx, cell *params)
 	{
 		int actorId = static_cast<int>(params[1]);
 
-		std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(actorId);
-		if (a != core->getData()->actors.end())
+		if (core->getData()->actors.find(actorId) != core->getData()->actors.end())
 		{
-			for (std::unordered_set<int>::const_iterator w = a->second->worlds.begin(); w != a->second->worlds.end(); ++w)
+			const int internalId = Utility::findPlayerInternalActor(actorId, p->second);
+			if (internalId == INVALID_ACTOR_ID)
 			{
-				std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(actorId, *w));
-				if (i != core->getData()->internalActors.end())
-				{
-					return ompgdk::IsActorStreamedIn(i->second, p->first);
-				}
+				return 0;
 			}
-			return 1;
+			return ompgdk::IsActorStreamedIn(internalId, p->first);
 		}
 	}
 	return 0;

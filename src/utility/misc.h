@@ -29,6 +29,7 @@ namespace Utility
 	std::unordered_map<int, Item::SharedPickup>::iterator destroyPickup(std::unordered_map<int, Item::SharedPickup>::iterator p);
 	void recreatePlayerPickups(const Item::SharedPickup &pickup);
 	int createInternalActor(const Item::Actor &actor, int worldId);
+	int findPlayerInternalActor(int actorId, const Player &player);
 	void recreateInternalActors(const Item::Actor &actor);
 	std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator destroyRaceCheckpoint(std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r);
 	std::unordered_map<int, Item::SharedTextLabel>::iterator destroyTextLabel(std::unordered_map<int, Item::SharedTextLabel>::iterator t);
@@ -63,6 +64,11 @@ namespace Utility
 	{
 		container.push_back(value);
 		return true;
+	}
+
+	inline bool isItemInWorld(const std::unordered_set<int> &worlds, int worldId)
+	{
+		return worldId == -1 || worlds.empty() || worlds.find(worldId) != worlds.end() || worlds.find(-1) != worlds.end();
 	}
 
 	template<typename T>

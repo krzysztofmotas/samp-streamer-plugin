@@ -306,13 +306,16 @@ cell AMX_NATIVE_CALL Natives::IsAnyPlayerInDynamicArea(AMX *amx, cell *params)
 	}
 	else
 	{
-		std::unordered_map<int, Item::SharedArea>::const_iterator a;
+		std::unordered_map<int, Item::SharedArea>::const_iterator a = core->getData()->areas.find(static_cast<int>(params[1]));
+		if (a == core->getData()->areas.end())
+		{
+			return 0;
+		}
 		for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
 		{
-			a = core->getData()->areas.find(static_cast<int>(params[1]));
-			if (a != core->getData()->areas.end())
+			if (core->getStreamer()->processPlayerArea(p->second, a->second, ompgdk::GetPlayerState(p->second.playerId)))
 			{
-				return static_cast<cell>(core->getStreamer()->processPlayerArea(p->second, a->second, ompgdk::GetPlayerState(p->second.playerId)) != 0);
+				return 1;
 			}
 		}
 	}
