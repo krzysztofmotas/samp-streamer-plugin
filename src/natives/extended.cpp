@@ -32,16 +32,10 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicObjectEx(AMX *amx, cell *params)
 	Item::SharedObject object(new Item::Object);
 	object->amx = amx;
 	object->objectId = objectId;
-	object->inverseAreaChecking = false;
-	object->noCameraCollision = false;
-	object->originalComparableStreamDistance = -1.0f;
-	object->positionOffset = Eigen::Vector3f::Zero();
-	object->streamCallbacks = false;
 	object->modelId = static_cast<int>(params[1]);
 	object->position = Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4]));
 	object->rotation = Eigen::Vector3f(amx_ctof(params[5]), amx_ctof(params[6]), amx_ctof(params[7]));
-	object->comparableStreamDistance = amx_ctof(params[8]) < STREAMER_STATIC_DISTANCE_CUTOFF ? amx_ctof(params[8]) : amx_ctof(params[8]) * amx_ctof(params[8]);
-	object->streamDistance = amx_ctof(params[8]);
+	Utility::setItemStreamDistance(*object, amx_ctof(params[8]));
 	object->drawDistance = amx_ctof(params[9]);
 	Utility::convertArrayToContainer(amx, params[10], params[15], object->worlds);
 	Utility::convertArrayToContainer(amx, params[11], params[16], object->interiors);
@@ -64,15 +58,10 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicPickupEx(AMX *amx, cell *params)
 	Item::SharedPickup pickup(new Item::Pickup);
 	pickup->amx = amx;
 	pickup->pickupId = pickupId;
-	pickup->inverseAreaChecking = false;
-	pickup->originalComparableStreamDistance = -1.0f;
-	pickup->positionOffset = Eigen::Vector3f::Zero();
-	pickup->streamCallbacks = false;
 	pickup->modelId = static_cast<int>(params[1]);
 	pickup->type = static_cast<int>(params[2]);
 	pickup->position = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
-	pickup->comparableStreamDistance = amx_ctof(params[6]) < STREAMER_STATIC_DISTANCE_CUTOFF ? amx_ctof(params[6]) : amx_ctof(params[6]) * amx_ctof(params[6]);
-	pickup->streamDistance = amx_ctof(params[6]);
+	Utility::setItemStreamDistance(*pickup, amx_ctof(params[6]));
 	Utility::convertArrayToContainer(amx, params[7], params[12], pickup->worlds);
 	if (pickup->worlds.empty())
 	{
@@ -98,14 +87,9 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicCPEx(AMX *amx, cell *params)
 	Item::SharedCheckpoint checkpoint(new Item::Checkpoint);
 	checkpoint->amx = amx;
 	checkpoint->checkpointId = checkpointId;
-	checkpoint->inverseAreaChecking = false;
-	checkpoint->originalComparableStreamDistance = -1.0f;
-	checkpoint->positionOffset = Eigen::Vector3f::Zero();
-	checkpoint->streamCallbacks = false;
 	checkpoint->position = Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3]));
 	checkpoint->size = amx_ctof(params[4]);
-	checkpoint->comparableStreamDistance = amx_ctof(params[5]) < STREAMER_STATIC_DISTANCE_CUTOFF ? amx_ctof(params[5]) : amx_ctof(params[5]) * amx_ctof(params[5]);
-	checkpoint->streamDistance = amx_ctof(params[5]);
+	Utility::setItemStreamDistance(*checkpoint, amx_ctof(params[5]));
 	Utility::convertArrayToContainer(amx, params[6], params[11], checkpoint->worlds);
 	Utility::convertArrayToContainer(amx, params[7], params[12], checkpoint->interiors);
 	Utility::convertArrayToContainer(amx, params[8], params[13], checkpoint->players);
@@ -127,16 +111,11 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicRaceCPEx(AMX *amx, cell *params)
 	Item::SharedRaceCheckpoint raceCheckpoint(new Item::RaceCheckpoint);
 	raceCheckpoint->amx = amx;
 	raceCheckpoint->raceCheckpointId = raceCheckpointId;
-	raceCheckpoint->inverseAreaChecking = false;
-	raceCheckpoint->originalComparableStreamDistance = -1.0f;
-	raceCheckpoint->positionOffset = Eigen::Vector3f::Zero();
-	raceCheckpoint->streamCallbacks = false;
 	raceCheckpoint->type = static_cast<int>(params[1]);
 	raceCheckpoint->position = Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4]));
 	raceCheckpoint->next = Eigen::Vector3f(amx_ctof(params[5]), amx_ctof(params[6]), amx_ctof(params[7]));
 	raceCheckpoint->size = amx_ctof(params[8]);
-	raceCheckpoint->comparableStreamDistance = amx_ctof(params[9]) < STREAMER_STATIC_DISTANCE_CUTOFF ? amx_ctof(params[9]) : amx_ctof(params[9]) * amx_ctof(params[9]);
-	raceCheckpoint->streamDistance = amx_ctof(params[9]);
+	Utility::setItemStreamDistance(*raceCheckpoint, amx_ctof(params[9]));
 	Utility::convertArrayToContainer(amx, params[10], params[15], raceCheckpoint->worlds);
 	Utility::convertArrayToContainer(amx, params[11], params[16], raceCheckpoint->interiors);
 	Utility::convertArrayToContainer(amx, params[12], params[17], raceCheckpoint->players);
@@ -158,16 +137,11 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicMapIconEx(AMX *amx, cell *params)
 	Item::SharedMapIcon mapIcon(new Item::MapIcon);
 	mapIcon->amx = amx;
 	mapIcon->mapIconId = mapIconId;
-	mapIcon->inverseAreaChecking = false;
-	mapIcon->originalComparableStreamDistance = -1.0f;
-	mapIcon->positionOffset = Eigen::Vector3f::Zero();
-	mapIcon->streamCallbacks = false;
 	mapIcon->position = Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3]));
 	mapIcon->type = static_cast<int>(params[4]);
 	mapIcon->color = static_cast<int>(params[5]);
 	mapIcon->style = static_cast<int>(params[6]);
-	mapIcon->comparableStreamDistance = amx_ctof(params[7]) < STREAMER_STATIC_DISTANCE_CUTOFF ? amx_ctof(params[7]) : amx_ctof(params[7]) * amx_ctof(params[7]);
-	mapIcon->streamDistance = amx_ctof(params[7]);
+	Utility::setItemStreamDistance(*mapIcon, amx_ctof(params[7]));
 	Utility::convertArrayToContainer(amx, params[8], params[13], mapIcon->worlds);
 	Utility::convertArrayToContainer(amx, params[9], params[14], mapIcon->interiors);
 	Utility::convertArrayToContainer(amx, params[10], params[15], mapIcon->players);
@@ -189,10 +163,6 @@ cell AMX_NATIVE_CALL Natives::CreateDynamic3DTextLabelEx(AMX *amx, cell *params)
 	Item::SharedTextLabel textLabel(new Item::TextLabel);
 	textLabel->amx = amx;
 	textLabel->textLabelId = textLabelId;
-	textLabel->inverseAreaChecking = false;
-	textLabel->originalComparableStreamDistance = -1.0f;
-	textLabel->positionOffset = Eigen::Vector3f::Zero();
-	textLabel->streamCallbacks = false;
 	textLabel->text = Utility::convertNativeStringToString(amx, params[1]);
 	textLabel->color = static_cast<int>(params[2]);
 	textLabel->position = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
@@ -209,8 +179,7 @@ cell AMX_NATIVE_CALL Natives::CreateDynamic3DTextLabelEx(AMX *amx, cell *params)
 		core->getStreamer()->attachedTextLabels.insert(textLabel);
 	}
 	textLabel->testLOS = static_cast<int>(params[9]) != 0;
-	textLabel->comparableStreamDistance = amx_ctof(params[10]) < STREAMER_STATIC_DISTANCE_CUTOFF ? amx_ctof(params[10]) : amx_ctof(params[10]) * amx_ctof(params[10]);
-	textLabel->streamDistance = amx_ctof(params[10]);
+	Utility::setItemStreamDistance(*textLabel, amx_ctof(params[10]));
 	Utility::convertArrayToContainer(amx, params[11], params[16], textLabel->worlds);
 	Utility::convertArrayToContainer(amx, params[12], params[17], textLabel->interiors);
 	Utility::convertArrayToContainer(amx, params[13], params[18], textLabel->players);
@@ -232,7 +201,6 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicCircleEx(AMX *amx, cell *params)
 	Item::SharedArea area(new Item::Area);
 	area->amx = amx;
 	area->areaId = areaId;
-	area->spectateMode = true;
 	area->type = STREAMER_AREA_TYPE_CIRCLE;
 	area->position = Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2]));
 	area->comparableSize = amx_ctof(params[3]) * amx_ctof(params[3]);
@@ -257,7 +225,6 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicCylinderEx(AMX *amx, cell *params)
 	Item::SharedArea area(new Item::Area);
 	area->amx = amx;
 	area->areaId = areaId;
-	area->spectateMode = true;
 	area->type = STREAMER_AREA_TYPE_CYLINDER;
 	area->position = Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2]));
 	area->height = Eigen::Vector2f(amx_ctof(params[3]), amx_ctof(params[4]));
@@ -283,7 +250,6 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicSphereEx(AMX *amx, cell *params)
 	Item::SharedArea area(new Item::Area);
 	area->amx = amx;
 	area->areaId = areaId;
-	area->spectateMode = true;
 	area->type = STREAMER_AREA_TYPE_SPHERE;
 	area->position = Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3]));
 	area->comparableSize = amx_ctof(params[4]) * amx_ctof(params[4]);
@@ -308,7 +274,6 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicRectangleEx(AMX *amx, cell *params)
 	Item::SharedArea area(new Item::Area);
 	area->amx = amx;
 	area->areaId = areaId;
-	area->spectateMode = true;
 	area->type = STREAMER_AREA_TYPE_RECTANGLE;
 	area->position = Box2d(Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2])), Eigen::Vector2f(amx_ctof(params[3]), amx_ctof(params[4])));
 	boost::geometry::correct(std::get<Box2d>(area->position));
@@ -334,7 +299,6 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicCuboidEx(AMX *amx, cell *params)
 	Item::SharedArea area(new Item::Area);
 	area->amx = amx;
 	area->areaId = areaId;
-	area->spectateMode = true;
 	area->type = STREAMER_AREA_TYPE_CUBOID;
 	area->position = Box3d(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), Eigen::Vector3f(amx_ctof(params[4]), amx_ctof(params[5]), amx_ctof(params[6])));
 	boost::geometry::correct(std::get<Box3d>(area->position));
@@ -365,7 +329,6 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicPolygonEx(AMX *amx, cell *params)
 	Item::SharedArea area(new Item::Area);
 	area->amx = amx;
 	area->areaId = areaId;
-	area->spectateMode = true;
 	area->type = STREAMER_AREA_TYPE_POLYGON;
 	Utility::convertArrayToPolygon(amx, params[1], params[4], std::get<Polygon2d>(area->position));
 	area->height = Eigen::Vector2f(amx_ctof(params[2]), amx_ctof(params[3]));
@@ -392,16 +355,12 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicActorEx(AMX *amx, cell *params)
 	Item::SharedActor actor(new Item::Actor);
 	actor->amx = amx;
 	actor->actorId = actorId;
-	actor->inverseAreaChecking = false;
-	actor->originalComparableStreamDistance = -1.0f;
 	actor->modelId = static_cast<int>(params[1]);
 	actor->position = Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4]));
-	actor->positionOffset = Eigen::Vector3f::Zero();
 	actor->rotation = amx_ctof(params[5]);
 	actor->invulnerable = static_cast<int>(params[6]) != 0;
 	actor->health = amx_ctof(params[7]);
-	actor->comparableStreamDistance = amx_ctof(params[8]) < STREAMER_STATIC_DISTANCE_CUTOFF ? amx_ctof(params[8]) : amx_ctof(params[8]) * amx_ctof(params[8]);
-	actor->streamDistance = amx_ctof(params[8]);
+	Utility::setItemStreamDistance(*actor, amx_ctof(params[8]));
 	Utility::convertArrayToContainer(amx, params[9], params[14], actor->worlds);
 	if (actor->worlds.empty())
 	{

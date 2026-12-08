@@ -30,20 +30,77 @@ Identifier Item::Actor::identifier;
 
 Item::Area::Area() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0)
 {
+	spectateMode = true;
 	boundsMax.fill(-std::numeric_limits<float>::infinity());
 	boundsMin.fill(std::numeric_limits<float>::infinity());
 }
 Item::Area::Attach::Attach() : references(0), sourceKnown(false) {}
-Item::Checkpoint::Checkpoint() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0) {}
-Item::MapIcon::MapIcon() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0) {}
-Item::Object::Object() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0), unreliableUpdates(false) {}
+Item::Checkpoint::Checkpoint() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0)
+{
+	comparableStreamDistance = 0.0f;
+	inverseAreaChecking = false;
+	originalComparableStreamDistance = -1.0f;
+	positionOffset.setZero();
+	streamDistance = 0.0f;
+	streamCallbacks = false;
+}
+Item::MapIcon::MapIcon() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0)
+{
+	comparableStreamDistance = 0.0f;
+	inverseAreaChecking = false;
+	originalComparableStreamDistance = -1.0f;
+	positionOffset.setZero();
+	streamDistance = 0.0f;
+	streamCallbacks = false;
+}
+Item::Object::Object() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0), unreliableUpdates(false)
+{
+	comparableStreamDistance = 0.0f;
+	inverseAreaChecking = false;
+	originalComparableStreamDistance = -1.0f;
+	positionOffset.setZero();
+	streamDistance = 0.0f;
+	noCameraCollision = false;
+	streamCallbacks = false;
+}
 Item::Object::Attach::Attach() : references(0) {}
 Item::Object::Material::Main::Main() : references(0) {}
 Item::Object::Material::Text::Text() : references(0) {}
 Item::Object::Move::Move() : references(0) {}
-Item::Pickup::Pickup() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0) {}
-Item::RaceCheckpoint::RaceCheckpoint() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0) {}
-Item::TextLabel::TextLabel() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0) {}
+Item::Pickup::Pickup() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0)
+{
+	comparableStreamDistance = 0.0f;
+	inverseAreaChecking = false;
+	originalComparableStreamDistance = -1.0f;
+	positionOffset.setZero();
+	streamDistance = 0.0f;
+	streamCallbacks = false;
+}
+Item::RaceCheckpoint::RaceCheckpoint() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0)
+{
+	comparableStreamDistance = 0.0f;
+	inverseAreaChecking = false;
+	originalComparableStreamDistance = -1.0f;
+	positionOffset.setZero();
+	streamDistance = 0.0f;
+	streamCallbacks = false;
+}
+Item::TextLabel::TextLabel() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0)
+{
+	comparableStreamDistance = 0.0f;
+	inverseAreaChecking = false;
+	originalComparableStreamDistance = -1.0f;
+	positionOffset.setZero();
+	streamDistance = 0.0f;
+	streamCallbacks = false;
+}
 Item::TextLabel::Attach::Attach() : references(0) {}
-Item::Actor::Actor() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0) {}
+Item::Actor::Actor() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0)
+{
+	comparableStreamDistance = 0.0f;
+	inverseAreaChecking = false;
+	originalComparableStreamDistance = -1.0f;
+	positionOffset.setZero();
+	streamDistance = 0.0f;
+}
 Item::Actor::Anim::Anim() : references(0) {}

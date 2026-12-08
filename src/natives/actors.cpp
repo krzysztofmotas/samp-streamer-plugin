@@ -31,9 +31,6 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicActor(AMX *amx, cell *params)
 	Item::SharedActor actor(new Item::Actor);
 	actor->amx = amx;
 	actor->actorId = actorId;
-	actor->inverseAreaChecking = false;
-	actor->originalComparableStreamDistance = -1.0f;
-	actor->positionOffset = Eigen::Vector3f::Zero();
 	actor->modelId = static_cast<int>(params[1]);
 	actor->position = Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4]));
 	actor->rotation = amx_ctof(params[5]);
@@ -46,8 +43,7 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicActor(AMX *amx, cell *params)
 	}
 	Utility::addToContainer(actor->interiors, static_cast<int>(params[9]));
 	Utility::addToContainer(actor->players, static_cast<int>(params[10]));
-	actor->comparableStreamDistance = amx_ctof(params[11]) < STREAMER_STATIC_DISTANCE_CUTOFF ? amx_ctof(params[11]) : amx_ctof(params[11]) * amx_ctof(params[11]);
-	actor->streamDistance = amx_ctof(params[11]);
+	Utility::setItemStreamDistance(*actor, amx_ctof(params[11]));
 	Utility::addToContainer(actor->areas, static_cast<int>(params[12]));
 	actor->priority = static_cast<int>(params[13]);
 	core->getGrid()->addActor(actor);
@@ -231,22 +227,7 @@ cell AMX_NATIVE_CALL Natives::SetDynamicActorFacingAngle(AMX *amx, cell *params)
 	{
 		a->second->rotation = amx_ctof(params[2]);
 
-		for (std::unordered_set<int>::const_iterator w = a->second->worlds.begin(); w != a->second->worlds.end(); ++w)
-		{
-			std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(a->first, *w));
-			if (i != core->getData()->internalActors.end())
-			{
-				ompgdk::DestroyActor(i->second);
-				i->second = ompgdk::CreateActor(a->second->modelId, a->second->position[0], a->second->position[1], a->second->position[2], a->second->rotation);
-				ompgdk::SetActorInvulnerable(i->second, a->second->invulnerable);
-				ompgdk::SetActorHealth(i->second, a->second->health);
-				ompgdk::SetActorVirtualWorld(i->second, *w);
-				if (a->second->anim)
-				{
-					ompgdk::ApplyActorAnimation(i->second, a->second->anim->lib.c_str(), a->second->anim->name.c_str(), a->second->anim->delta, a->second->anim->loop, a->second->anim->lockx, a->second->anim->locky, a->second->anim->freeze, a->second->anim->time);
-				}
-			}
-		}
+		Utility::recreateInternalActors(*a->second);
 		return 1;
 	}
 	return 0;
@@ -336,22 +317,7 @@ cell AMX_NATIVE_CALL Natives::SetDynamicActorInvulnerable(AMX *amx, cell *params
 	{
 		a->second->invulnerable = static_cast<int>(params[2]) != 0;
 
-		for (std::unordered_set<int>::const_iterator w = a->second->worlds.begin(); w != a->second->worlds.end(); ++w)
-		{
-			std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(a->first, *w));
-			if (i != core->getData()->internalActors.end())
-			{
-				ompgdk::DestroyActor(i->second);
-				i->second = ompgdk::CreateActor(a->second->modelId, a->second->position[0], a->second->position[1], a->second->position[2], a->second->rotation);
-				ompgdk::SetActorInvulnerable(i->second, a->second->invulnerable);
-				ompgdk::SetActorHealth(i->second, a->second->health);
-				ompgdk::SetActorVirtualWorld(i->second, *w);
-				if (a->second->anim)
-				{
-					ompgdk::ApplyActorAnimation(i->second, a->second->anim->lib.c_str(), a->second->anim->name.c_str(), a->second->anim->delta, a->second->anim->loop, a->second->anim->lockx, a->second->anim->locky, a->second->anim->freeze, a->second->anim->time);
-				}
-			}
-		}
+		Utility::recreateInternalActors(*a->second);
 		return 1;
 	}
 	return 0;

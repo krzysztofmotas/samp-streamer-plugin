@@ -603,17 +603,10 @@ void Streamer::streamActors()
 		}
 		const int worldId = s->second.first;
 		const Item::Actor &actor = *s->second.second;
-		const int internalId = ompgdk::CreateActor(actor.modelId, actor.position[0], actor.position[1], actor.position[2], actor.rotation);
+		const int internalId = Utility::createInternalActor(actor, worldId);
 		if (internalId == INVALID_ACTOR_ID)
 		{
 			break;
-		}
-		ompgdk::SetActorInvulnerable(internalId, actor.invulnerable);
-		ompgdk::SetActorHealth(internalId, actor.health);
-		ompgdk::SetActorVirtualWorld(internalId, worldId);
-		if (actor.anim)
-		{
-			ompgdk::ApplyActorAnimation(internalId, actor.anim->lib.c_str(), actor.anim->name.c_str(), actor.anim->delta, actor.anim->loop, actor.anim->lockx, actor.anim->locky, actor.anim->freeze, actor.anim->time);
 		}
 		internalActors.insert(std::make_pair(std::make_pair(actor.actorId, worldId), internalId));
 	}

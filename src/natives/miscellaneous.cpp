@@ -17,6 +17,7 @@
 #include "../main.h"
 #include "../natives.h"
 #include "../core.h"
+#include "../utility/item-lookup.h"
 #include "../streaming/item-traits.h"
 #include "../utility.h"
 
@@ -345,229 +346,30 @@ cell AMX_NATIVE_CALL Natives::Streamer_ToggleItem(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(4);
 	ScopedItemSummaryRefresh summaryRefresh(static_cast<int>(params[2]), static_cast<int>(params[3]));
-	switch (static_cast<int>(params[2]))
+	cell result = 0;
+	const Utility::ItemLookup lookup = Utility::withAnyItem(static_cast<int>(params[2]), static_cast<int>(params[3]), [&](auto &item)
 	{
-		case STREAMER_TYPE_OBJECT:
+		if (!static_cast<int>(params[4]))
 		{
-			std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[3]));
-			if (o != core->getData()->objects.end())
-			{
-				if (!static_cast<int>(params[4]))
-				{
-					return static_cast<cell>(Utility::removeFromContainer(o->second->players, static_cast<int>(params[1])));
-				}
-				else
-				{
-					return static_cast<cell>(Utility::addToContainer(o->second->players, static_cast<int>(params[1])));
-				}
-			}
-			break;
+			result = static_cast<cell>(Utility::removeFromContainer(item->players, static_cast<int>(params[1])));
 		}
-		case STREAMER_TYPE_PICKUP:
+		else
 		{
-			std::unordered_map<int, Item::SharedPickup>::iterator p = core->getData()->pickups.find(static_cast<int>(params[3]));
-			if (p != core->getData()->pickups.end())
-			{
-				if (!static_cast<int>(params[4]))
-				{
-					return static_cast<cell>(Utility::removeFromContainer(p->second->players, static_cast<int>(params[1])));
-				}
-				else
-				{
-					return static_cast<cell>(Utility::addToContainer(p->second->players, static_cast<int>(params[1])));
-				}
-			}
-			break;
+			result = static_cast<cell>(Utility::addToContainer(item->players, static_cast<int>(params[1])));
 		}
-		case STREAMER_TYPE_CP:
-		{
-			std::unordered_map<int, Item::SharedCheckpoint>::iterator c = core->getData()->checkpoints.find(static_cast<int>(params[3]));
-			if (c != core->getData()->checkpoints.end())
-			{
-				if (!static_cast<int>(params[4]))
-				{
-					return static_cast<cell>(Utility::removeFromContainer(c->second->players, static_cast<int>(params[1])));
-				}
-				else
-				{
-					return static_cast<cell>(Utility::addToContainer(c->second->players, static_cast<int>(params[1])));
-				}
-			}
-			break;
-		}
-		case STREAMER_TYPE_RACE_CP:
-		{
-			std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r = core->getData()->raceCheckpoints.find(static_cast<int>(params[3]));
-			if (r != core->getData()->raceCheckpoints.end())
-			{
-				if (!static_cast<int>(params[4]))
-				{
-					return static_cast<cell>(Utility::removeFromContainer(r->second->players, static_cast<int>(params[1])));
-				}
-				else
-				{
-					return static_cast<cell>(Utility::addToContainer(r->second->players, static_cast<int>(params[1])));
-				}
-			}
-			break;
-		}
-		case STREAMER_TYPE_MAP_ICON:
-		{
-			std::unordered_map<int, Item::SharedMapIcon>::iterator m = core->getData()->mapIcons.find(static_cast<int>(params[3]));
-			if (m != core->getData()->mapIcons.end())
-			{
-				if (!static_cast<int>(params[4]))
-				{
-					return static_cast<cell>(Utility::removeFromContainer(m->second->players, static_cast<int>(params[1])));
-				}
-				else
-				{
-					return static_cast<cell>(Utility::addToContainer(m->second->players, static_cast<int>(params[1])));
-				}
-			}
-			break;
-		}
-		case STREAMER_TYPE_3D_TEXT_LABEL:
-		{
-			std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(static_cast<int>(params[3]));
-			if (t != core->getData()->textLabels.end())
-			{
-				if (!static_cast<int>(params[4]))
-				{
-					return static_cast<cell>(Utility::removeFromContainer(t->second->players, static_cast<int>(params[1])));
-				}
-				else
-				{
-					return static_cast<cell>(Utility::addToContainer(t->second->players, static_cast<int>(params[1])));
-				}
-			}
-			break;
-		}
-		case STREAMER_TYPE_AREA:
-		{
-			std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[3]));
-			if (a != core->getData()->areas.end())
-			{
-				if (!static_cast<int>(params[4]))
-				{
-					return static_cast<cell>(Utility::removeFromContainer(a->second->players, static_cast<int>(params[1])));
-				}
-				else
-				{
-					return static_cast<cell>(Utility::addToContainer(a->second->players, static_cast<int>(params[1])));
-				}
-			}
-			break;
-		}
-		case STREAMER_TYPE_ACTOR:
-		{
-			std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[3]));
-			if (a != core->getData()->actors.end())
-			{
-				if (!static_cast<int>(params[4]))
-				{
-					return static_cast<cell>(Utility::removeFromContainer(a->second->players, static_cast<int>(params[1])));
-				}
-				else
-				{
-					return static_cast<cell>(Utility::addToContainer(a->second->players, static_cast<int>(params[1])));
-				}
-			}
-			break;
-		}
-		default:
-		{
-			Utility::logError("Streamer_ToggleItem: Invalid type specified.");
-			return 0;
-		}
-	}
-	return 0;
+	});
+	return Utility::finishItemLookup(lookup, "Streamer_ToggleItem", result);
 }
 
 cell AMX_NATIVE_CALL Natives::Streamer_IsToggleItem(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(3);
-	switch (static_cast<int>(params[2]))
+	cell result = 0;
+	const Utility::ItemLookup lookup = Utility::withAnyItem(static_cast<int>(params[2]), static_cast<int>(params[3]), [&](auto &item)
 	{
-		case STREAMER_TYPE_OBJECT:
-		{
-			std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[3]));
-			if (o != core->getData()->objects.end())
-			{
-				return static_cast<cell>(Utility::isInContainer(o->second->players, static_cast<int>(params[1])));
-			}
-			break;
-		}
-		case STREAMER_TYPE_PICKUP:
-		{
-			std::unordered_map<int, Item::SharedPickup>::iterator p = core->getData()->pickups.find(static_cast<int>(params[3]));
-			if (p != core->getData()->pickups.end())
-			{
-				return static_cast<cell>(Utility::isInContainer(p->second->players, static_cast<int>(params[1])));
-			}
-			break;
-		}
-		case STREAMER_TYPE_CP:
-		{
-			std::unordered_map<int, Item::SharedCheckpoint>::iterator c = core->getData()->checkpoints.find(static_cast<int>(params[3]));
-			if (c != core->getData()->checkpoints.end())
-			{
-				return static_cast<cell>(Utility::isInContainer(c->second->players, static_cast<int>(params[1])));
-			}
-			break;
-		}
-		case STREAMER_TYPE_RACE_CP:
-		{
-			std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r = core->getData()->raceCheckpoints.find(static_cast<int>(params[3]));
-			if (r != core->getData()->raceCheckpoints.end())
-			{
-				return static_cast<cell>(Utility::isInContainer(r->second->players, static_cast<int>(params[1])));
-			}
-			break;
-		}
-		case STREAMER_TYPE_MAP_ICON:
-		{
-			std::unordered_map<int, Item::SharedMapIcon>::iterator m = core->getData()->mapIcons.find(static_cast<int>(params[3]));
-			if (m != core->getData()->mapIcons.end())
-			{
-				return static_cast<cell>(Utility::isInContainer(m->second->players, static_cast<int>(params[1])));
-			}
-			break;
-		}
-		case STREAMER_TYPE_3D_TEXT_LABEL:
-		{
-			std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(static_cast<int>(params[3]));
-			if (t != core->getData()->textLabels.end())
-			{
-				return static_cast<cell>(Utility::isInContainer(t->second->players, static_cast<int>(params[1])));
-			}
-			break;
-		}
-		case STREAMER_TYPE_AREA:
-		{
-			std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[3]));
-			if (a != core->getData()->areas.end())
-			{
-				return static_cast<cell>(Utility::isInContainer(a->second->players, static_cast<int>(params[1])));
-			}
-			break;
-		}
-		case STREAMER_TYPE_ACTOR:
-		{
-			std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[3]));
-			if (a != core->getData()->actors.end())
-			{
-				return static_cast<cell>(Utility::isInContainer(a->second->players, static_cast<int>(params[1])));
-			}
-			break;
-		}
-		default:
-		{
-			Utility::logError("Streamer_IsToggleItem: Invalid type specified.");
-			return 0;
-		}
-	}
-	return 0;
+		result = static_cast<cell>(Utility::isInContainer(item->players, static_cast<int>(params[1])));
+	});
+	return Utility::finishItemLookup(lookup, "Streamer_IsToggleItem", result);
 }
 
 cell AMX_NATIVE_CALL Natives::Streamer_ToggleAllItems(AMX *amx, cell *params)
@@ -2380,22 +2182,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_SetItemPos(AMX *amx, cell *params)
 						core->getGrid()->removeActor(a->second, true);
 					}
 				}
-				for (std::unordered_set<int>::const_iterator w = a->second->worlds.begin(); w != a->second->worlds.end(); ++w)
-				{
-					std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(a->first, *w));
-					if (i != core->getData()->internalActors.end())
-					{
-						ompgdk::DestroyActor(i->second);
-						i->second = ompgdk::CreateActor(a->second->modelId, a->second->position[0], a->second->position[1], a->second->position[2], a->second->rotation);
-						ompgdk::SetActorInvulnerable(i->second, a->second->invulnerable);
-						ompgdk::SetActorHealth(i->second, a->second->health);
-						ompgdk::SetActorVirtualWorld(i->second, *w);
-						if (a->second->anim)
-						{
-							ompgdk::ApplyActorAnimation(i->second, a->second->anim->lib.c_str(), a->second->anim->name.c_str(), a->second->anim->delta, a->second->anim->loop, a->second->anim->lockx, a->second->anim->locky, a->second->anim->freeze, a->second->anim->time);
-						}
-					}
-				}
+				Utility::recreateInternalActors(*a->second);
 				return 1;
 			}
 			break;
@@ -2413,83 +2200,13 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetItemOffset(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(5);
 	Eigen::Vector3f positionOffset = Eigen::Vector3f::Zero();
-	switch (static_cast<int>(params[1]))
+	const Utility::ItemLookup lookup = Utility::withStreamedItem(static_cast<int>(params[1]), static_cast<int>(params[2]), [&](auto &item)
 	{
-		case STREAMER_TYPE_OBJECT:
-		{
-			std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[2]));
-			if (o != core->getData()->objects.end())
-			{
-				positionOffset = o->second->positionOffset;
-				break;
-			}
-			return 0;
-		}
-		case STREAMER_TYPE_PICKUP:
-		{
-			std::unordered_map<int, Item::SharedPickup>::iterator p = core->getData()->pickups.find(static_cast<int>(params[2]));
-			if (p != core->getData()->pickups.end())
-			{
-				positionOffset = p->second->positionOffset;
-				break;
-			}
-			return 0;
-		}
-		case STREAMER_TYPE_CP:
-		{
-			std::unordered_map<int, Item::SharedCheckpoint>::iterator c = core->getData()->checkpoints.find(static_cast<int>(params[2]));
-			if (c != core->getData()->checkpoints.end())
-			{
-				positionOffset = c->second->positionOffset;
-				break;
-			}
-			return 0;
-		}
-		case STREAMER_TYPE_RACE_CP:
-		{
-			std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r = core->getData()->raceCheckpoints.find(static_cast<int>(params[2]));
-			if (r != core->getData()->raceCheckpoints.end())
-			{
-				positionOffset = r->second->positionOffset;
-				break;
-			}
-			return 0;
-		}
-		case STREAMER_TYPE_MAP_ICON:
-		{
-			std::unordered_map<int, Item::SharedMapIcon>::iterator m = core->getData()->mapIcons.find(static_cast<int>(params[2]));
-			if (m != core->getData()->mapIcons.end())
-			{
-				positionOffset = m->second->positionOffset;
-				break;
-			}
-			return 0;
-		}
-		case STREAMER_TYPE_3D_TEXT_LABEL:
-		{
-			std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(static_cast<int>(params[2]));
-			if (t != core->getData()->textLabels.end())
-			{
-				positionOffset = t->second->positionOffset;
-				break;
-			}
-			return 0;
-		}
-		case STREAMER_TYPE_ACTOR:
-		{
-			std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[2]));
-			if (a != core->getData()->actors.end())
-			{
-				positionOffset = a->second->positionOffset;
-				break;
-			}
-			return 0;
-		}
-		default:
-		{
-			Utility::logError("Streamer_GetItemPosOffset: Invalid type specified.");
-			return 0;
-		}
+		positionOffset = item->positionOffset;
+	});
+	if (lookup != Utility::ITEM_FOUND)
+	{
+		return Utility::finishItemLookup(lookup, "Streamer_GetItemPosOffset", 0);
 	}
 	Utility::storeFloatInNative(amx, params[3], positionOffset[0]);
 	Utility::storeFloatInNative(amx, params[4], positionOffset[1]);
@@ -2501,85 +2218,13 @@ cell AMX_NATIVE_CALL Natives::Streamer_SetItemOffset(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(5);
 	ScopedItemSummaryRefresh summaryRefresh(static_cast<int>(params[1]), static_cast<int>(params[2]));
-	switch (static_cast<int>(params[1]))
+	cell result = 0;
+	const Utility::ItemLookup lookup = Utility::withStreamedItem(static_cast<int>(params[1]), static_cast<int>(params[2]), [&](auto &item)
 	{
-		case STREAMER_TYPE_OBJECT:
-		{
-			std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[2]));
-			if (o != core->getData()->objects.end())
-			{
-				o->second->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
-				return 1;
-			}
-			break;
-		}
-		case STREAMER_TYPE_PICKUP:
-		{
-			std::unordered_map<int, Item::SharedPickup>::iterator p = core->getData()->pickups.find(static_cast<int>(params[2]));
-			if (p != core->getData()->pickups.end())
-			{
-				p->second->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
-				return 1;
-			}
-			break;
-		}
-		case STREAMER_TYPE_CP:
-		{
-			std::unordered_map<int, Item::SharedCheckpoint>::iterator c = core->getData()->checkpoints.find(static_cast<int>(params[2]));
-			if (c != core->getData()->checkpoints.end())
-			{
-				c->second->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
-				return 1;
-			}
-			break;
-		}
-		case STREAMER_TYPE_RACE_CP:
-		{
-			std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r = core->getData()->raceCheckpoints.find(static_cast<int>(params[2]));
-			if (r != core->getData()->raceCheckpoints.end())
-			{
-				r->second->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
-				return 1;
-			}
-			break;
-		}
-		case STREAMER_TYPE_MAP_ICON:
-		{
-			std::unordered_map<int, Item::SharedMapIcon>::iterator m = core->getData()->mapIcons.find(static_cast<int>(params[2]));
-			if (m != core->getData()->mapIcons.end())
-			{
-				m->second->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
-				return 1;
-			}
-			break;
-		}
-		case STREAMER_TYPE_3D_TEXT_LABEL:
-		{
-			std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(static_cast<int>(params[2]));
-			if (t != core->getData()->textLabels.end())
-			{
-				t->second->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
-				return 1;
-			}
-			break;
-		}
-		case STREAMER_TYPE_ACTOR:
-		{
-			std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[2]));
-			if (a != core->getData()->actors.end())
-			{
-				a->second->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
-				return 1;
-			}
-			break;
-		}
-		default:
-		{
-			Utility::logError("Streamer_SetItemPosOffset: Invalid type specified.");
-			return 0;
-		}
-	}
-	return 0;
+		item->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
+		result = 1;
+	});
+	return Utility::finishItemLookup(lookup, "Streamer_SetItemPosOffset", result);
 }
 
 cell AMX_NATIVE_CALL Natives::Streamer_SetPlayerLang(AMX *amx, cell *params)

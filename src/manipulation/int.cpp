@@ -1662,22 +1662,7 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 				}
 				if (update)
 				{
-					for (std::unordered_set<int>::const_iterator w = a->second->worlds.begin(); w != a->second->worlds.end(); ++w)
-					{
-						std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(a->first, *w));
-						if (i != core->getData()->internalActors.end())
-						{
-							ompgdk::DestroyActor(i->second);
-							i->second = ompgdk::CreateActor(a->second->modelId, a->second->position[0], a->second->position[1], a->second->position[2], a->second->rotation);
-							ompgdk::SetActorInvulnerable(i->second, a->second->invulnerable);
-							ompgdk::SetActorHealth(i->second, a->second->health);
-							ompgdk::SetActorVirtualWorld(i->second, *w);
-							if (a->second->anim)
-							{
-								ompgdk::ApplyActorAnimation(i->second, a->second->anim->lib.c_str(), a->second->anim->name.c_str(), a->second->anim->delta, a->second->anim->loop, a->second->anim->lockx, a->second->anim->locky, a->second->anim->freeze, a->second->anim->time);
-							}
-						}
-					}
+					Utility::recreateInternalActors(*a->second);
 				}
 				return 1;
 			}

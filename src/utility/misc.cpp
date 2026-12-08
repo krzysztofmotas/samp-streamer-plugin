@@ -130,6 +130,36 @@ void Utility::recreatePlayerPickups(const Item::SharedPickup &pickup)
 	}
 }
 
+int Utility::createInternalActor(const Item::Actor &actor, int worldId)
+{
+	const int internalId = ompgdk::CreateActor(actor.modelId, actor.position[0], actor.position[1], actor.position[2], actor.rotation);
+	if (internalId == INVALID_ACTOR_ID)
+	{
+		return INVALID_ACTOR_ID;
+	}
+	ompgdk::SetActorInvulnerable(internalId, actor.invulnerable);
+	ompgdk::SetActorHealth(internalId, actor.health);
+	ompgdk::SetActorVirtualWorld(internalId, worldId);
+	if (actor.anim)
+	{
+		ompgdk::ApplyActorAnimation(internalId, actor.anim->lib.c_str(), actor.anim->name.c_str(), actor.anim->delta, actor.anim->loop, actor.anim->lockx, actor.anim->locky, actor.anim->freeze, actor.anim->time);
+	}
+	return internalId;
+}
+
+void Utility::recreateInternalActors(const Item::Actor &actor)
+{
+	for (std::unordered_set<int>::const_iterator w = actor.worlds.begin(); w != actor.worlds.end(); ++w)
+	{
+		std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(actor.actorId, *w));
+		if (i != core->getData()->internalActors.end())
+		{
+			ompgdk::DestroyActor(i->second);
+			i->second = createInternalActor(actor, *w);
+		}
+	}
+}
+
 std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator Utility::destroyRaceCheckpoint(std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r)
 {
 	Item::RaceCheckpoint::identifier.remove(r->first, core->getData()->raceCheckpoints.size());
