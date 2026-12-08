@@ -26,7 +26,6 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetDistanceToItem(AMX *amx, cell *params)
 	CHECK_PARAMS(7);
 	int dimensions = static_cast<int>(params[7]);
 	Eigen::Vector3f position = Eigen::Vector3f::Zero();
-	bool success = false;
 	switch (static_cast<int>(params[4]))
 	{
 		case STREAMER_TYPE_OBJECT:
@@ -106,52 +105,18 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetDistanceToItem(AMX *amx, cell *params)
 		case STREAMER_TYPE_AREA:
 		{
 			std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[5]));
-			if (a != core->getData()->areas.end())
+			if (a == core->getData()->areas.end())
 			{
-				const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &areaPosition = a->second->attach ? a->second->attach->position : a->second->position;
-				switch (a->second->type)
-				{
-					case STREAMER_AREA_TYPE_CIRCLE:
-					case STREAMER_AREA_TYPE_CYLINDER:
-					{
-						float distance = 0.0f;
-						distance = static_cast<float>(boost::geometry::distance(Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2])), std::get<Eigen::Vector2f>(areaPosition)));
-						Utility::storeFloatInNative(amx, params[6], distance);
-						return 1;
-					}
-					case STREAMER_AREA_TYPE_SPHERE:
-					{
-						position = std::get<Eigen::Vector3f>(areaPosition);
-						success = true;
-						break;
-					}
-					case STREAMER_AREA_TYPE_RECTANGLE:
-					{
-						Eigen::Vector2f centroid = boost::geometry::return_centroid<Eigen::Vector2f>(std::get<Box2d>(areaPosition));
-						float distance = static_cast<float>(boost::geometry::distance(Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2])), centroid));
-						Utility::storeFloatInNative(amx, params[6], distance);
-						return 1;
-					}
-					case STREAMER_AREA_TYPE_CUBOID:
-					{
-						position = boost::geometry::return_centroid<Eigen::Vector3f>(std::get<Box3d>(areaPosition));
-						success = true;
-						break;
-					}
-					case STREAMER_AREA_TYPE_POLYGON:
-					{
-						Eigen::Vector2f centroid = boost::geometry::return_centroid<Eigen::Vector2f>(std::get<Polygon2d>(areaPosition));
-						float distance = static_cast<float>(boost::geometry::distance(Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2])), centroid));
-						Utility::storeFloatInNative(amx, params[6], distance);
-						return 1;
-					}
-				}
+				return 0;
 			}
-			if (success)
+			position = Utility::getAreaCentre(*a->second, a->second->attach ? a->second->attach->position : a->second->position);
+			if (Utility::isPlanarArea(a->second->type))
 			{
-				break;
+				float distance = static_cast<float>(boost::geometry::distance(Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2])), Eigen::Vector2f(position[0], position[1])));
+				Utility::storeFloatInNative(amx, params[6], distance);
+				return 1;
 			}
-			return 0;
+			break;
 		}
 		case STREAMER_TYPE_ACTOR:
 		{
@@ -1558,39 +1523,15 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetNearbyItems(AMX *amx, cell *params)
 				{
 					if (Utility::isItemInWorld((*a)->worlds, worldId))
 					{
-						const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &position = (*a)->position;
+						const Eigen::Vector3f centre = Utility::getAreaCentre(**a, (*a)->position);
 						float distance = 0.0f;
-						switch ((*a)->type)
+						if (Utility::isPlanarArea((*a)->type))
 						{
-							case STREAMER_AREA_TYPE_CIRCLE:
-							case STREAMER_AREA_TYPE_CYLINDER:
-							{
-								distance = static_cast<float>(boost::geometry::comparable_distance(position2d, std::get<Eigen::Vector2f>(position)));
-								break;
-							}
-							case STREAMER_AREA_TYPE_SPHERE:
-							{
-								distance = static_cast<float>(boost::geometry::comparable_distance(position3d, std::get<Eigen::Vector3f>(position)));
-								break;
-							}
-							case STREAMER_AREA_TYPE_RECTANGLE:
-							{
-								Eigen::Vector2f centroid = boost::geometry::return_centroid<Eigen::Vector2f>(std::get<Box2d>(position));
-								distance = static_cast<float>(boost::geometry::comparable_distance(position2d, centroid));
-								break;
-							}
-							case STREAMER_AREA_TYPE_CUBOID:
-							{
-								Eigen::Vector3f centroid = boost::geometry::return_centroid<Eigen::Vector3f>(std::get<Box3d>(position));
-								distance = static_cast<float>(boost::geometry::comparable_distance(position3d, centroid));
-								break;
-							}
-							case STREAMER_AREA_TYPE_POLYGON:
-							{
-								Eigen::Vector2f centroid = boost::geometry::return_centroid<Eigen::Vector2f>(std::get<Polygon2d>(position));
-								distance = static_cast<float>(boost::geometry::comparable_distance(position2d, centroid));
-								break;
-							}
+							distance = static_cast<float>(boost::geometry::comparable_distance(position2d, Eigen::Vector2f(centre[0], centre[1])));
+						}
+						else
+						{
+							distance = static_cast<float>(boost::geometry::comparable_distance(position3d, centre));
 						}
 						if (distance < range)
 						{
@@ -1843,77 +1784,10 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetItemPos(AMX *amx, cell *params)
 		}
 		case STREAMER_TYPE_AREA:
 		{
-			bool success = false;
 			std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[2]));
 			if (a != core->getData()->areas.end())
 			{
-				const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &areaPosition = a->second->attach ? a->second->attach->position : a->second->position;
-				switch (a->second->type)
-				{
-					case STREAMER_AREA_TYPE_CIRCLE:
-					{
-						position[0] = std::get<Eigen::Vector2f>(areaPosition)[0];
-						position[1] = std::get<Eigen::Vector2f>(areaPosition)[1];
-						position[2] = 0.0f;
-						success = true;
-						break;
-					}
-					case STREAMER_AREA_TYPE_CYLINDER:
-					{
-						position[0] = std::get<Eigen::Vector2f>(areaPosition)[0];
-						position[1] = std::get<Eigen::Vector2f>(areaPosition)[1];
-						if (a->second->height[0] == -std::numeric_limits<float>::infinity() || a->second->height[1] == std::numeric_limits<float>::infinity())
-						{
-							position[2] = 0.0f;
-						}
-						else
-						{
-							position[2] = (a->second->height[0] + a->second->height[1]) / 2.0f;
-						}
-						success = true;
-						break;
-					}
-					case STREAMER_AREA_TYPE_SPHERE:
-					{
-						position = std::get<Eigen::Vector3f>(areaPosition);
-						success = true;
-						break;
-					}
-					case STREAMER_AREA_TYPE_RECTANGLE:
-					{
-						Eigen::Vector2f centroid = boost::geometry::return_centroid<Eigen::Vector2f>(std::get<Box2d>(areaPosition));
-						position[0] = centroid[0];
-						position[1] = centroid[1];
-						position[2] = 0.0f;
-						success = true;
-						break;
-					}
-					case STREAMER_AREA_TYPE_CUBOID:
-					{
-						position = boost::geometry::return_centroid<Eigen::Vector3f>(std::get<Box3d>(areaPosition));
-						success = true;
-						break;
-					}
-					case STREAMER_AREA_TYPE_POLYGON:
-					{
-						Eigen::Vector2f centroid = boost::geometry::return_centroid<Eigen::Vector2f>(std::get<Polygon2d>(areaPosition));
-						position[0] = centroid[0];
-						position[1] = centroid[1];
-						if (a->second->height[0] == -std::numeric_limits<float>::infinity() || a->second->height[1] == std::numeric_limits<float>::infinity())
-						{
-							position[2] = 0.0f;
-						}
-						else
-						{
-							position[2] = (a->second->height[0] + a->second->height[1]) / 2.0f;
-						}
-						success = true;
-						break;
-					}
-				}
-			}
-			if (success)
-			{
+				position = Utility::getAreaCentre(*a->second, a->second->attach ? a->second->attach->position : a->second->position);
 				break;
 			}
 			return 0;
@@ -1952,35 +1826,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_SetItemPos(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[2]));
 			if (o != core->getData()->objects.end())
 			{
-				Eigen::Vector3f position = o->second->position;
-				o->second->position = newpos;
-				for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-				{
-					std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->first);
-					if (i != p->second.internalObjects.end())
-					{
-						ompgdk::SetPlayerObjectPos(p->first, i->second, o->second->position[0], o->second->position[1], o->second->position[2]);
-					}
-				}
-				if (position[0] != o->second->position[0] || position[1] != o->second->position[1])
-				{
-					if (o->second->cell)
-					{
-						core->getGrid()->removeObject(o->second, true);
-					}
-				}
-				if (o->second->move)
-				{
-					o->second->move->duration = static_cast<int>((static_cast<float>(boost::geometry::distance(std::get<0>(o->second->move->position), o->second->position) / o->second->move->speed) * 1000.0f));
-					std::get<1>(o->second->move->position) = o->second->position;
-					std::get<2>(o->second->move->position) = (std::get<0>(o->second->move->position) - o->second->position) / static_cast<float>(o->second->move->duration);
-					if ((std::get<0>(o->second->move->rotation).maxCoeff() + 1000.0f) > std::numeric_limits<float>::epsilon())
-					{
-						std::get<1>(o->second->move->rotation) = o->second->rotation;
-						std::get<2>(o->second->move->rotation) = (std::get<0>(o->second->move->rotation) - o->second->rotation) / static_cast<float>(o->second->move->duration);
-					}
-					o->second->move->time = std::chrono::steady_clock::now();
-				}
+				Utility::setObjectPosition(o->second, newpos);
 				return 1;
 			}
 			break;

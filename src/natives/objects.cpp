@@ -95,43 +95,7 @@ cell AMX_NATIVE_CALL Natives::SetDynamicObjectPos(AMX *amx, cell *params)
 	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
 	if (o != core->getData()->objects.end())
 	{
-		Eigen::Vector3f position = o->second->position;
-		o->second->position = Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4]));
-		for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-		{
-			std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->first);
-			if (i != p->second.internalObjects.end())
-			{
-				if (o->second->unreliableUpdates)
-				{
-					core->getUnreliableUpdates()->begin(p->first);
-				}
-				ompgdk::SetPlayerObjectPos(p->first, i->second, o->second->position[0], o->second->position[1], o->second->position[2]);
-				if (o->second->unreliableUpdates)
-				{
-					core->getUnreliableUpdates()->finish(p->second, o->first, false);
-				}
-			}
-		}
-		if (position[0] != o->second->position[0] || position[1] != o->second->position[1])
-		{
-			if (o->second->cell)
-			{
-				core->getGrid()->removeObject(o->second, true);
-			}
-		}
-		if (o->second->move)
-		{
-			o->second->move->duration = static_cast<int>((static_cast<float>(boost::geometry::distance(std::get<0>(o->second->move->position), o->second->position) / o->second->move->speed) * 1000.0f));
-			std::get<1>(o->second->move->position) = o->second->position;
-			std::get<2>(o->second->move->position) = (std::get<0>(o->second->move->position) - o->second->position) / static_cast<float>(o->second->move->duration);
-			if ((std::get<0>(o->second->move->rotation).maxCoeff() + 1000.0f) > std::numeric_limits<float>::epsilon())
-			{
-				std::get<1>(o->second->move->rotation) = o->second->rotation;
-				std::get<2>(o->second->move->rotation) = (std::get<0>(o->second->move->rotation) - o->second->rotation) / static_cast<float>(o->second->move->duration);
-			}
-			o->second->move->time = std::chrono::steady_clock::now();
-		}
+		Utility::setObjectPosition(o->second, Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4])));
 		return 1;
 	}
 	return 0;

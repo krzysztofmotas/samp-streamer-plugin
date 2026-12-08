@@ -161,6 +161,97 @@ int Utility::findPlayerInternalActor(int actorId, const Player &player)
 	return INVALID_ACTOR_ID;
 }
 
+bool Utility::isPlanarArea(int type)
+{
+	return type != STREAMER_AREA_TYPE_SPHERE && type != STREAMER_AREA_TYPE_CUBOID;
+}
+
+static float getAreaMiddleHeight(const Item::Area &area)
+{
+	if (area.height[0] == -std::numeric_limits<float>::infinity() || area.height[1] == std::numeric_limits<float>::infinity())
+	{
+		return 0.0f;
+	}
+	return (area.height[0] + area.height[1]) / 2.0f;
+}
+
+Eigen::Vector3f Utility::getAreaCentre(const Item::Area &area, const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &position)
+{
+	switch (area.type)
+	{
+		case STREAMER_AREA_TYPE_CIRCLE:
+		{
+			const Eigen::Vector2f &centre = std::get<Eigen::Vector2f>(position);
+			return Eigen::Vector3f(centre[0], centre[1], 0.0f);
+		}
+		case STREAMER_AREA_TYPE_CYLINDER:
+		{
+			const Eigen::Vector2f &centre = std::get<Eigen::Vector2f>(position);
+			return Eigen::Vector3f(centre[0], centre[1], getAreaMiddleHeight(area));
+		}
+		case STREAMER_AREA_TYPE_SPHERE:
+		{
+			return std::get<Eigen::Vector3f>(position);
+		}
+		case STREAMER_AREA_TYPE_RECTANGLE:
+		{
+			const Eigen::Vector2f centre = boost::geometry::return_centroid<Eigen::Vector2f>(std::get<Box2d>(position));
+			return Eigen::Vector3f(centre[0], centre[1], 0.0f);
+		}
+		case STREAMER_AREA_TYPE_CUBOID:
+		{
+			return boost::geometry::return_centroid<Eigen::Vector3f>(std::get<Box3d>(position));
+		}
+		case STREAMER_AREA_TYPE_POLYGON:
+		{
+			const Eigen::Vector2f centre = boost::geometry::return_centroid<Eigen::Vector2f>(std::get<Polygon2d>(position));
+			return Eigen::Vector3f(centre[0], centre[1], getAreaMiddleHeight(area));
+		}
+	}
+	return Eigen::Vector3f::Zero();
+}
+
+void Utility::setObjectPosition(const Item::SharedObject &object, const Eigen::Vector3f &position)
+{
+	const Eigen::Vector3f previousPosition = object->position;
+	object->position = position;
+	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
+	{
+		std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(object->objectId);
+		if (i != p->second.internalObjects.end())
+		{
+			if (object->unreliableUpdates)
+			{
+				core->getUnreliableUpdates()->begin(p->first);
+			}
+			ompgdk::SetPlayerObjectPos(p->first, i->second, object->position[0], object->position[1], object->position[2]);
+			if (object->unreliableUpdates)
+			{
+				core->getUnreliableUpdates()->finish(p->second, object->objectId, false);
+			}
+		}
+	}
+	if (previousPosition[0] != object->position[0] || previousPosition[1] != object->position[1])
+	{
+		if (object->cell)
+		{
+			core->getGrid()->removeObject(object, true);
+		}
+	}
+	if (object->move)
+	{
+		object->move->duration = static_cast<int>((static_cast<float>(boost::geometry::distance(std::get<0>(object->move->position), object->position) / object->move->speed) * 1000.0f));
+		std::get<1>(object->move->position) = object->position;
+		std::get<2>(object->move->position) = (std::get<0>(object->move->position) - object->position) / static_cast<float>(object->move->duration);
+		if ((std::get<0>(object->move->rotation).maxCoeff() + 1000.0f) > std::numeric_limits<float>::epsilon())
+		{
+			std::get<1>(object->move->rotation) = object->rotation;
+			std::get<2>(object->move->rotation) = (std::get<0>(object->move->rotation) - object->rotation) / static_cast<float>(object->move->duration);
+		}
+		object->move->time = std::chrono::steady_clock::now();
+	}
+}
+
 void Utility::recreateInternalActors(const Item::Actor &actor)
 {
 	for (std::unordered_set<int>::const_iterator w = actor.worlds.begin(); w != actor.worlds.end(); ++w)
