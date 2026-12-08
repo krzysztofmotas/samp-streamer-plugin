@@ -746,7 +746,12 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetItemInternalID(AMX *amx, cell *params)
 		case STREAMER_TYPE_ACTOR:
 		{
 			int actorId = static_cast<int>(params[3]);
-			Item::SharedActor a = core->getData()->actors[actorId];
+			std::unordered_map<int, Item::SharedActor>::iterator found = core->getData()->actors.find(actorId);
+			if (found == core->getData()->actors.end())
+			{
+				return INVALID_ACTOR_ID;
+			}
+			const Item::SharedActor &a = found->second;
 			for (std::unordered_set<int>::const_iterator w = a->worlds.begin(); w != a->worlds.end(); ++w)
 			{
 				std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(actorId, *w));
@@ -939,7 +944,12 @@ cell AMX_NATIVE_CALL Natives::Streamer_IsItemVisible(AMX *amx, cell *params)
 		case STREAMER_TYPE_ACTOR:
 		{
 			int actorId = static_cast<int>(params[3]);
-			Item::SharedActor a = core->getData()->actors[actorId];
+			std::unordered_map<int, Item::SharedActor>::iterator found = core->getData()->actors.find(actorId);
+			if (found == core->getData()->actors.end())
+			{
+				return 0;
+			}
+			const Item::SharedActor &a = found->second;
 			for (std::unordered_set<int>::const_iterator w = a->worlds.begin(); w != a->worlds.end(); ++w)
 			{
 				std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(actorId, *w));
