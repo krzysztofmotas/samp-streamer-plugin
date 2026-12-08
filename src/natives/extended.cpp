@@ -31,8 +31,8 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicObjectEx(AMX *amx, cell *params)
 	}
 	Item::SharedObject object = Utility::newItem<STREAMER_TYPE_OBJECT>(amx);
 	object->modelId = static_cast<int>(params[1]);
-	object->position = Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4]));
-	object->rotation = Eigen::Vector3f(amx_ctof(params[5]), amx_ctof(params[6]), amx_ctof(params[7]));
+	object->position = Utility::readVector3(params, 2);
+	object->rotation = Utility::readVector3(params, 5);
 	Utility::setItemStreamDistance(*object, amx_ctof(params[8]));
 	object->drawDistance = amx_ctof(params[9]);
 	Utility::convertArraysToItemFilters(amx, *object, params + 10, params + 15);
@@ -50,7 +50,7 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicPickupEx(AMX *amx, cell *params)
 	Item::SharedPickup pickup = Utility::newItem<STREAMER_TYPE_PICKUP>(amx);
 	pickup->modelId = static_cast<int>(params[1]);
 	pickup->type = static_cast<int>(params[2]);
-	pickup->position = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
+	pickup->position = Utility::readVector3(params, 3);
 	Utility::setItemStreamDistance(*pickup, amx_ctof(params[6]));
 	Utility::convertArraysToItemFilters(amx, *pickup, params + 7, params + 12);
 	Utility::ensureAnyWorld(pickup->worlds);
@@ -66,7 +66,7 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicCPEx(AMX *amx, cell *params)
 		return INVALID_STREAMER_ID;
 	}
 	Item::SharedCheckpoint checkpoint = Utility::newItem<STREAMER_TYPE_CP>(amx);
-	checkpoint->position = Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3]));
+	checkpoint->position = Utility::readVector3(params, 1);
 	checkpoint->size = amx_ctof(params[4]);
 	Utility::setItemStreamDistance(*checkpoint, amx_ctof(params[5]));
 	Utility::convertArraysToItemFilters(amx, *checkpoint, params + 6, params + 11);
@@ -83,8 +83,8 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicRaceCPEx(AMX *amx, cell *params)
 	}
 	Item::SharedRaceCheckpoint raceCheckpoint = Utility::newItem<STREAMER_TYPE_RACE_CP>(amx);
 	raceCheckpoint->type = static_cast<int>(params[1]);
-	raceCheckpoint->position = Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4]));
-	raceCheckpoint->next = Eigen::Vector3f(amx_ctof(params[5]), amx_ctof(params[6]), amx_ctof(params[7]));
+	raceCheckpoint->position = Utility::readVector3(params, 2);
+	raceCheckpoint->next = Utility::readVector3(params, 5);
 	raceCheckpoint->size = amx_ctof(params[8]);
 	Utility::setItemStreamDistance(*raceCheckpoint, amx_ctof(params[9]));
 	Utility::convertArraysToItemFilters(amx, *raceCheckpoint, params + 10, params + 15);
@@ -100,7 +100,7 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicMapIconEx(AMX *amx, cell *params)
 		return INVALID_STREAMER_ID;
 	}
 	Item::SharedMapIcon mapIcon = Utility::newItem<STREAMER_TYPE_MAP_ICON>(amx);
-	mapIcon->position = Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3]));
+	mapIcon->position = Utility::readVector3(params, 1);
 	mapIcon->type = static_cast<int>(params[4]);
 	mapIcon->color = static_cast<int>(params[5]);
 	mapIcon->style = static_cast<int>(params[6]);
@@ -120,7 +120,7 @@ cell AMX_NATIVE_CALL Natives::CreateDynamic3DTextLabelEx(AMX *amx, cell *params)
 	Item::SharedTextLabel textLabel = Utility::newItem<STREAMER_TYPE_3D_TEXT_LABEL>(amx);
 	textLabel->text = Utility::convertNativeStringToString(amx, params[1]);
 	textLabel->color = static_cast<int>(params[2]);
-	textLabel->position = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
+	textLabel->position = Utility::readVector3(params, 3);
 	textLabel->drawDistance = amx_ctof(params[6]);
 	Utility::setTextLabelAttachment(textLabel, static_cast<int>(params[7]), static_cast<int>(params[8]));
 	textLabel->testLOS = static_cast<int>(params[9]) != 0;
@@ -139,7 +139,7 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicCircleEx(AMX *amx, cell *params)
 	}
 	Item::SharedArea area = Utility::newItem<STREAMER_TYPE_AREA>(amx);
 	area->type = STREAMER_AREA_TYPE_CIRCLE;
-	area->position = Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2]));
+	area->position = Utility::readVector2(params, 1);
 	Utility::setAreaRadius(*area, amx_ctof(params[3]));
 	Utility::convertArraysToItemFilters(amx, *area, params + 4, params + 8);
 	area->priority = static_cast<int>(params[7]);
@@ -155,8 +155,8 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicCylinderEx(AMX *amx, cell *params)
 	}
 	Item::SharedArea area = Utility::newItem<STREAMER_TYPE_AREA>(amx);
 	area->type = STREAMER_AREA_TYPE_CYLINDER;
-	area->position = Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2]));
-	area->height = Eigen::Vector2f(amx_ctof(params[3]), amx_ctof(params[4]));
+	area->position = Utility::readVector2(params, 1);
+	area->height = Utility::readVector2(params, 3);
 	Utility::setAreaRadius(*area, amx_ctof(params[5]));
 	Utility::convertArraysToItemFilters(amx, *area, params + 6, params + 10);
 	area->priority = static_cast<int>(params[9]);
@@ -172,7 +172,7 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicSphereEx(AMX *amx, cell *params)
 	}
 	Item::SharedArea area = Utility::newItem<STREAMER_TYPE_AREA>(amx);
 	area->type = STREAMER_AREA_TYPE_SPHERE;
-	area->position = Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3]));
+	area->position = Utility::readVector3(params, 1);
 	Utility::setAreaRadius(*area, amx_ctof(params[4]));
 	Utility::convertArraysToItemFilters(amx, *area, params + 5, params + 9);
 	area->priority = static_cast<int>(params[8]);
@@ -188,7 +188,7 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicRectangleEx(AMX *amx, cell *params)
 	}
 	Item::SharedArea area = Utility::newItem<STREAMER_TYPE_AREA>(amx);
 	area->type = STREAMER_AREA_TYPE_RECTANGLE;
-	area->position = Box2d(Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2])), Eigen::Vector2f(amx_ctof(params[3]), amx_ctof(params[4])));
+	area->position = Box2d(Utility::readVector2(params, 1), Utility::readVector2(params, 3));
 	Utility::updateAreaSize(*area);
 	Utility::convertArraysToItemFilters(amx, *area, params + 5, params + 9);
 	area->priority = static_cast<int>(params[8]);
@@ -204,7 +204,7 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicCuboidEx(AMX *amx, cell *params)
 	}
 	Item::SharedArea area = Utility::newItem<STREAMER_TYPE_AREA>(amx);
 	area->type = STREAMER_AREA_TYPE_CUBOID;
-	area->position = Box3d(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), Eigen::Vector3f(amx_ctof(params[4]), amx_ctof(params[5]), amx_ctof(params[6])));
+	area->position = Box3d(Utility::readVector3(params, 1), Utility::readVector3(params, 4));
 	Utility::updateAreaSize(*area);
 	Utility::convertArraysToItemFilters(amx, *area, params + 7, params + 11);
 	area->priority = static_cast<int>(params[10]);
@@ -226,7 +226,7 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicPolygonEx(AMX *amx, cell *params)
 	Item::SharedArea area = Utility::newItem<STREAMER_TYPE_AREA>(amx);
 	area->type = STREAMER_AREA_TYPE_POLYGON;
 	Utility::convertArrayToPolygon(amx, params[1], params[4], std::get<Polygon2d>(area->position));
-	area->height = Eigen::Vector2f(amx_ctof(params[2]), amx_ctof(params[3]));
+	area->height = Utility::readVector2(params, 2);
 	Utility::updateAreaSize(*area);
 	Utility::convertArraysToItemFilters(amx, *area, params + 5, params + 9);
 	area->priority = static_cast<int>(params[8]);
@@ -242,7 +242,7 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicActorEx(AMX *amx, cell *params)
 	}
 	Item::SharedActor actor = Utility::newItem<STREAMER_TYPE_ACTOR>(amx);
 	actor->modelId = static_cast<int>(params[1]);
-	actor->position = Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4]));
+	actor->position = Utility::readVector3(params, 2);
 	actor->rotation = amx_ctof(params[5]);
 	actor->invulnerable = static_cast<int>(params[6]) != 0;
 	actor->health = amx_ctof(params[7]);

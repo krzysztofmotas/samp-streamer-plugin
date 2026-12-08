@@ -31,7 +31,7 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicPickup(AMX *amx, cell *params)
 	Item::SharedPickup pickup = Utility::newItem<STREAMER_TYPE_PICKUP>(amx);
 	pickup->modelId = static_cast<int>(params[1]);
 	pickup->type = static_cast<int>(params[2]);
-	pickup->position = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
+	pickup->position = Utility::readVector3(params, 3);
 	Utility::setItemFilters(*pickup, params[6], params[7], params[8], params[10]);
 	Utility::ensureAnyWorld(pickup->worlds);
 	Utility::setItemStreamDistance(*pickup, amx_ctof(params[9]));

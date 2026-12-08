@@ -27,6 +27,11 @@
 
 #define STREAMER_MAX_TYPES (8)
 
+inline bool isValidStreamerType(int type)
+{
+	return type >= 0 && type < STREAMER_MAX_TYPES;
+}
+
 #define STREAMER_TYPE_OBJECT (0)
 #define STREAMER_TYPE_PICKUP (1)
 #define STREAMER_TYPE_CP (2)

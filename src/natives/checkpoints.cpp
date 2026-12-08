@@ -29,7 +29,7 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicCP(AMX *amx, cell *params)
 		return INVALID_STREAMER_ID;
 	}
 	Item::SharedCheckpoint checkpoint = Utility::newItem<STREAMER_TYPE_CP>(amx);
-	checkpoint->position = Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3]));
+	checkpoint->position = Utility::readVector3(params, 1);
 	checkpoint->size = amx_ctof(params[4]);
 	Utility::setItemFilters(*checkpoint, params[5], params[6], params[7], params[9]);
 	Utility::setItemStreamDistance(*checkpoint, amx_ctof(params[8]));

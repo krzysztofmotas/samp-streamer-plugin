@@ -31,8 +31,8 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicObject(AMX *amx, cell *params)
 	}
 	Item::SharedObject object = Utility::newItem<STREAMER_TYPE_OBJECT>(amx);
 	object->modelId = static_cast<int>(params[1]);
-	object->position = Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4]));
-	object->rotation = Eigen::Vector3f(amx_ctof(params[5]), amx_ctof(params[6]), amx_ctof(params[7]));
+	object->position = Utility::readVector3(params, 2);
+	object->rotation = Utility::readVector3(params, 5);
 	Utility::setItemFilters(*object, params[8], params[9], params[10], params[13]);
 	Utility::setItemStreamDistance(*object, amx_ctof(params[11]));
 	object->drawDistance = amx_ctof(params[12]);
@@ -79,7 +79,7 @@ cell AMX_NATIVE_CALL Natives::SetDynamicObjectPos(AMX *amx, cell *params)
 	{
 		return 0;
 	}
-	Utility::setObjectPosition(o, Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4])));
+	Utility::setObjectPosition(o, Utility::readVector3(params, 2));
 	return 1;
 }
 
@@ -109,7 +109,7 @@ cell AMX_NATIVE_CALL Natives::SetDynamicObjectRot(AMX *amx, cell *params)
 	{
 		return 0;
 	}
-	o->rotation = Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4]));
+	o->rotation = Utility::readVector3(params, 2);
 	Utility::sendObjectRotation(*o);
 	if (o->move)
 	{
@@ -300,8 +300,8 @@ cell AMX_NATIVE_CALL Natives::AttachDynamicObjectToObject(AMX *amx, cell *params
 		o->attach->player = INVALID_PLAYER_ID;
 		o->attach->vehicle = INVALID_VEHICLE_ID;
 		o->attach->object = static_cast<int>(params[2]);
-		o->attach->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
-		o->attach->rotation = Eigen::Vector3f(amx_ctof(params[6]), amx_ctof(params[7]), amx_ctof(params[8]));
+		o->attach->positionOffset = Utility::readVector3(params, 3);
+		o->attach->rotation = Utility::readVector3(params, 6);
 		o->attach->syncRotation = static_cast<int>(params[9]) != 0;
 		for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
 		{
@@ -349,8 +349,8 @@ cell AMX_NATIVE_CALL Natives::AttachDynamicObjectToPlayer(AMX *amx, cell *params
 		o->attach->object = INVALID_STREAMER_ID;
 		o->attach->vehicle = INVALID_VEHICLE_ID;
 		o->attach->player = static_cast<int>(params[2]);
-		o->attach->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
-		o->attach->rotation = Eigen::Vector3f(amx_ctof(params[6]), amx_ctof(params[7]), amx_ctof(params[8]));
+		o->attach->positionOffset = Utility::readVector3(params, 3);
+		o->attach->rotation = Utility::readVector3(params, 6);
 		for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
 		{
 			std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->objectId);
@@ -391,8 +391,8 @@ cell AMX_NATIVE_CALL Natives::AttachDynamicObjectToVehicle(AMX *amx, cell *param
 		o->attach->object = INVALID_STREAMER_ID;
 		o->attach->player = INVALID_PLAYER_ID;
 		o->attach->vehicle = static_cast<int>(params[2]);
-		o->attach->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
-		o->attach->rotation = Eigen::Vector3f(amx_ctof(params[6]), amx_ctof(params[7]), amx_ctof(params[8]));
+		o->attach->positionOffset = Utility::readVector3(params, 3);
+		o->attach->rotation = Utility::readVector3(params, 6);
 		for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
 		{
 			std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->objectId);

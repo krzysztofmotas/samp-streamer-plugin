@@ -145,7 +145,7 @@ void Streamer::startManualUpdate(Player &player, int type)
 			player.delayedUpdate = false;
 		}
 	}
-	if (type >= 0 && type < STREAMER_MAX_TYPES)
+	if (isValidStreamerType(type))
 	{
 		bool typeEnabled = player.enabledItems[type];
 		player.enabledItems.reset();

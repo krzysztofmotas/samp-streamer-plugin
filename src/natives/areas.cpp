@@ -30,7 +30,7 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicCircle(AMX *amx, cell *params)
 	}
 	Item::SharedArea area = Utility::newItem<STREAMER_TYPE_AREA>(amx);
 	area->type = STREAMER_AREA_TYPE_CIRCLE;
-	area->position = Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2]));
+	area->position = Utility::readVector2(params, 1);
 	Utility::setAreaRadius(*area, amx_ctof(params[3]));
 	Utility::setItemFilters(*area, params[4], params[5], params[6]);
 	area->priority = static_cast<int>(params[7]);
@@ -46,8 +46,8 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicCylinder(AMX *amx, cell *params)
 	}
 	Item::SharedArea area = Utility::newItem<STREAMER_TYPE_AREA>(amx);
 	area->type = STREAMER_AREA_TYPE_CYLINDER;
-	area->position = Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2]));
-	area->height = Eigen::Vector2f(amx_ctof(params[3]), amx_ctof(params[4]));
+	area->position = Utility::readVector2(params, 1);
+	area->height = Utility::readVector2(params, 3);
 	Utility::setAreaRadius(*area, amx_ctof(params[5]));
 	Utility::setItemFilters(*area, params[6], params[7], params[8]);
 	area->priority = static_cast<int>(params[9]);
@@ -63,7 +63,7 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicSphere(AMX *amx, cell *params)
 	}
 	Item::SharedArea area = Utility::newItem<STREAMER_TYPE_AREA>(amx);
 	area->type = STREAMER_AREA_TYPE_SPHERE;
-	area->position = Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3]));
+	area->position = Utility::readVector3(params, 1);
 	Utility::setAreaRadius(*area, amx_ctof(params[4]));
 	Utility::setItemFilters(*area, params[5], params[6], params[7]);
 	area->priority = static_cast<int>(params[8]);
@@ -79,7 +79,7 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicRectangle(AMX *amx, cell *params)
 	}
 	Item::SharedArea area = Utility::newItem<STREAMER_TYPE_AREA>(amx);
 	area->type = STREAMER_AREA_TYPE_RECTANGLE;
-	area->position = Box2d(Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2])), Eigen::Vector2f(amx_ctof(params[3]), amx_ctof(params[4])));
+	area->position = Box2d(Utility::readVector2(params, 1), Utility::readVector2(params, 3));
 	Utility::updateAreaSize(*area);
 	Utility::setItemFilters(*area, params[5], params[6], params[7]);
 	area->priority = static_cast<int>(params[8]);
@@ -95,7 +95,7 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicCuboid(AMX *amx, cell *params)
 	}
 	Item::SharedArea area = Utility::newItem<STREAMER_TYPE_AREA>(amx);
 	area->type = STREAMER_AREA_TYPE_CUBOID;
-	area->position = Box3d(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), Eigen::Vector3f(amx_ctof(params[4]), amx_ctof(params[5]), amx_ctof(params[6])));
+	area->position = Box3d(Utility::readVector3(params, 1), Utility::readVector3(params, 4));
 	Utility::updateAreaSize(*area);
 	Utility::setItemFilters(*area, params[7], params[8], params[9]);
 	area->priority = static_cast<int>(params[10]);
@@ -117,7 +117,7 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicPolygon(AMX *amx, cell *params)
 	Item::SharedArea area = Utility::newItem<STREAMER_TYPE_AREA>(amx);
 	area->type = STREAMER_AREA_TYPE_POLYGON;
 	Utility::convertArrayToPolygon(amx, params[1], params[4], std::get<Polygon2d>(area->position));
-	area->height = Eigen::Vector2f(amx_ctof(params[2]), amx_ctof(params[3]));
+	area->height = Utility::readVector2(params, 2);
 	Utility::updateAreaSize(*area);
 	Utility::setItemFilters(*area, params[5], params[6], params[7]);
 	area->priority = static_cast<int>(params[8]);
@@ -300,7 +300,7 @@ cell AMX_NATIVE_CALL Natives::IsPointInDynamicArea(AMX *amx, cell *params)
 	{
 		return 0;
 	}
-	return Utility::isPointInArea(Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4])), a);
+	return Utility::isPointInArea(Utility::readVector3(params, 2), a);
 }
 
 cell AMX_NATIVE_CALL Natives::IsPointInAnyDynamicArea(AMX *amx, cell *params)
@@ -308,7 +308,7 @@ cell AMX_NATIVE_CALL Natives::IsPointInAnyDynamicArea(AMX *amx, cell *params)
 	CHECK_PARAMS(3);
 	for (std::unordered_map<int, Item::SharedArea>::const_iterator a = core->getData()->areas.begin(); a != core->getData()->areas.end(); ++a)
 	{
-		if (Utility::isPointInArea(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), a->second))
+		if (Utility::isPointInArea(Utility::readVector3(params, 1), a->second))
 		{
 			return 1;
 		}
@@ -324,7 +324,7 @@ cell AMX_NATIVE_CALL Natives::IsLineInDynamicArea(AMX *amx, cell *params)
 	{
 		return 0;
 	}
-	return Utility::doesLineSegmentIntersectArea(Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4])), Eigen::Vector3f(amx_ctof(params[5]), amx_ctof(params[6]), amx_ctof(params[7])), a);
+	return Utility::doesLineSegmentIntersectArea(Utility::readVector3(params, 2), Utility::readVector3(params, 5), a);
 }
 
 cell AMX_NATIVE_CALL Natives::IsLineInAnyDynamicArea(AMX *amx, cell *params)
@@ -332,7 +332,7 @@ cell AMX_NATIVE_CALL Natives::IsLineInAnyDynamicArea(AMX *amx, cell *params)
 	CHECK_PARAMS(6);
 	for (std::unordered_map<int, Item::SharedArea>::const_iterator a = core->getData()->areas.begin(); a != core->getData()->areas.end(); ++a)
 	{
-		if (Utility::doesLineSegmentIntersectArea(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), Eigen::Vector3f(amx_ctof(params[4]), amx_ctof(params[5]), amx_ctof(params[6])), a->second))
+		if (Utility::doesLineSegmentIntersectArea(Utility::readVector3(params, 1), Utility::readVector3(params, 4), a->second))
 		{
 			return 1;
 		}
@@ -417,12 +417,12 @@ cell AMX_NATIVE_CALL Natives::GetDynamicAreasForPoint(AMX *amx, cell *params)
 	CHECK_PARAMS(5);
 	std::multimap<float, int> orderedAreas;
 	std::vector<SharedCell> pointCells;
-	core->getGrid()->findMinimalCellsForPoint(Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2])), pointCells);
+	core->getGrid()->findMinimalCellsForPoint(Utility::readVector2(params, 1), pointCells);
 	for (std::vector<SharedCell>::const_iterator p = pointCells.begin(); p != pointCells.end(); ++p)
 	{
 		for (std::vector<Item::SharedArea>::const_iterator a = (*p)->areas.get().begin(); a != (*p)->areas.get().end(); ++a)
 		{
-			if (Utility::isPointInArea(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), (*a)))
+			if (Utility::isPointInArea(Utility::readVector3(params, 1), (*a)))
 			{
 				const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &position = (*a)->position;
 				float distance = 0.0f;
@@ -431,31 +431,31 @@ cell AMX_NATIVE_CALL Natives::GetDynamicAreasForPoint(AMX *amx, cell *params)
 					case STREAMER_AREA_TYPE_CIRCLE:
 					case STREAMER_AREA_TYPE_CYLINDER:
 					{
-						distance = static_cast<float>(boost::geometry::comparable_distance(Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2])), std::get<Eigen::Vector2f>(position)));
+						distance = static_cast<float>(boost::geometry::comparable_distance(Utility::readVector2(params, 1), std::get<Eigen::Vector2f>(position)));
 						break;
 					}
 					case STREAMER_AREA_TYPE_SPHERE:
 					{
-						distance = static_cast<float>(boost::geometry::comparable_distance(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), std::get<Eigen::Vector3f>(position)));
+						distance = static_cast<float>(boost::geometry::comparable_distance(Utility::readVector3(params, 1), std::get<Eigen::Vector3f>(position)));
 						break;
 					}
 					case STREAMER_AREA_TYPE_RECTANGLE:
 					{
 						Eigen::Vector2f centroid = boost::geometry::return_centroid<Eigen::Vector2f>(std::get<Box2d>(position));
-						distance = static_cast<float>(boost::geometry::comparable_distance(Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2])), centroid));
+						distance = static_cast<float>(boost::geometry::comparable_distance(Utility::readVector2(params, 1), centroid));
 						break;
 					}
 					case STREAMER_AREA_TYPE_CUBOID:
 					{
 						Eigen::Vector3f centroid = boost::geometry::return_centroid<Eigen::Vector3f>(std::get<Box3d>(position));
-						distance = static_cast<float>(boost::geometry::comparable_distance(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), centroid));
+						distance = static_cast<float>(boost::geometry::comparable_distance(Utility::readVector3(params, 1), centroid));
 						break;
 
 					}
 					case STREAMER_AREA_TYPE_POLYGON:
 					{
 						Eigen::Vector2f centroid = boost::geometry::return_centroid<Eigen::Vector2f>(std::get<Polygon2d>(position));
-						distance = static_cast<float>(boost::geometry::comparable_distance(Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2])), centroid));
+						distance = static_cast<float>(boost::geometry::comparable_distance(Utility::readVector2(params, 1), centroid));
 						break;
 					}
 				}
@@ -477,12 +477,12 @@ cell AMX_NATIVE_CALL Natives::GetNumberDynamicAreasForPoint(AMX *amx, cell *para
 	CHECK_PARAMS(3);
 	int areaCount = 0;
 	std::vector<SharedCell> pointCells;
-	core->getGrid()->findMinimalCellsForPoint(Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2])), pointCells);
+	core->getGrid()->findMinimalCellsForPoint(Utility::readVector2(params, 1), pointCells);
 	for (std::vector<SharedCell>::const_iterator p = pointCells.begin(); p != pointCells.end(); ++p)
 	{
 		for (std::vector<Item::SharedArea>::const_iterator a = (*p)->areas.get().begin(); a != (*p)->areas.get().end(); ++a)
 		{
-			if (Utility::isPointInArea(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), (*a)))
+			if (Utility::isPointInArea(Utility::readVector3(params, 1), (*a)))
 			{
 				++areaCount;
 			}
@@ -497,7 +497,7 @@ cell AMX_NATIVE_CALL Natives::GetDynamicAreasForLine(AMX *amx, cell *params)
 	std::multimap<float, int> orderedAreas;
 	for (std::unordered_map<int, Item::SharedArea>::const_iterator a = core->getData()->areas.begin(); a != core->getData()->areas.end(); ++a)
 	{
-		if (Utility::doesLineSegmentIntersectArea(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), Eigen::Vector3f(amx_ctof(params[4]), amx_ctof(params[5]), amx_ctof(params[6])), a->second))
+		if (Utility::doesLineSegmentIntersectArea(Utility::readVector3(params, 1), Utility::readVector3(params, 4), a->second))
 		{
 			const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &position = a->second->position;
 			float distance = 0.0f;
@@ -506,31 +506,31 @@ cell AMX_NATIVE_CALL Natives::GetDynamicAreasForLine(AMX *amx, cell *params)
 				case STREAMER_AREA_TYPE_CIRCLE:
 				case STREAMER_AREA_TYPE_CYLINDER:
 				{
-					distance = static_cast<float>(boost::geometry::comparable_distance(Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2])), std::get<Eigen::Vector2f>(position)));
+					distance = static_cast<float>(boost::geometry::comparable_distance(Utility::readVector2(params, 1), std::get<Eigen::Vector2f>(position)));
 					break;
 				}
 				case STREAMER_AREA_TYPE_SPHERE:
 				{
-					distance = static_cast<float>(boost::geometry::comparable_distance(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), std::get<Eigen::Vector3f>(position)));
+					distance = static_cast<float>(boost::geometry::comparable_distance(Utility::readVector3(params, 1), std::get<Eigen::Vector3f>(position)));
 					break;
 				}
 				case STREAMER_AREA_TYPE_RECTANGLE:
 				{
 					Eigen::Vector2f centroid = boost::geometry::return_centroid<Eigen::Vector2f>(std::get<Box2d>(position));
-					distance = static_cast<float>(boost::geometry::comparable_distance(Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2])), centroid));
+					distance = static_cast<float>(boost::geometry::comparable_distance(Utility::readVector2(params, 1), centroid));
 					break;
 				}
 				case STREAMER_AREA_TYPE_CUBOID:
 				{
 					Eigen::Vector3f centroid = boost::geometry::return_centroid<Eigen::Vector3f>(std::get<Box3d>(position));
-					distance = static_cast<float>(boost::geometry::comparable_distance(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), centroid));
+					distance = static_cast<float>(boost::geometry::comparable_distance(Utility::readVector3(params, 1), centroid));
 					break;
 
 				}
 				case STREAMER_AREA_TYPE_POLYGON:
 				{
 					Eigen::Vector2f centroid = boost::geometry::return_centroid<Eigen::Vector2f>(std::get<Polygon2d>(position));
-					distance = static_cast<float>(boost::geometry::comparable_distance(Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2])), centroid));
+					distance = static_cast<float>(boost::geometry::comparable_distance(Utility::readVector2(params, 1), centroid));
 					break;
 				}
 			}
@@ -552,7 +552,7 @@ cell AMX_NATIVE_CALL Natives::GetNumberDynamicAreasForLine(AMX *amx, cell *param
 	int areaCount = 0;
 	for (std::unordered_map<int, Item::SharedArea>::const_iterator a = core->getData()->areas.begin(); a != core->getData()->areas.end(); ++a)
 	{
-		if (Utility::doesLineSegmentIntersectArea(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), Eigen::Vector3f(amx_ctof(params[4]), amx_ctof(params[5]), amx_ctof(params[6])), a->second))
+		if (Utility::doesLineSegmentIntersectArea(Utility::readVector3(params, 1), Utility::readVector3(params, 4), a->second))
 		{
 			++areaCount;
 		}
@@ -573,7 +573,7 @@ cell AMX_NATIVE_CALL Natives::AttachDynamicAreaToObject(AMX *amx, cell *params)
 			a->attach->vehicle = INVALID_VEHICLE_ID;
 			a->attach->position = a->position;
 			a->attach->object = std::make_tuple(static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]));
-			a->attach->positionOffset = Eigen::Vector3f(amx_ctof(params[5]), amx_ctof(params[6]), amx_ctof(params[7]));
+			a->attach->positionOffset = Utility::readVector3(params, 5);
 			core->getStreamer()->attachedAreas.insert(a);
 		}
 		else
@@ -606,7 +606,7 @@ cell AMX_NATIVE_CALL Natives::AttachDynamicAreaToPlayer(AMX *amx, cell *params)
 			a->attach->vehicle = INVALID_VEHICLE_ID;
 			a->attach->position = a->position;
 			a->attach->player = static_cast<int>(params[2]);
-			a->attach->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
+			a->attach->positionOffset = Utility::readVector3(params, 3);
 			core->getStreamer()->attachedAreas.insert(a);
 		}
 		else
@@ -639,7 +639,7 @@ cell AMX_NATIVE_CALL Natives::AttachDynamicAreaToVehicle(AMX *amx, cell *params)
 			a->attach->player = INVALID_PLAYER_ID;
 			a->attach->position = a->position;
 			a->attach->vehicle = static_cast<int>(params[2]);
-			a->attach->positionOffset = a->attach->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
+			a->attach->positionOffset = a->attach->positionOffset = Utility::readVector3(params, 3);
 			core->getStreamer()->attachedAreas.insert(a);
 		}
 		else

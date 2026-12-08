@@ -30,7 +30,7 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicActor(AMX *amx, cell *params)
 	}
 	Item::SharedActor actor = Utility::newItem<STREAMER_TYPE_ACTOR>(amx);
 	actor->modelId = static_cast<int>(params[1]);
-	actor->position = Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4]));
+	actor->position = Utility::readVector3(params, 2);
 	actor->rotation = amx_ctof(params[5]);
 	actor->invulnerable = static_cast<int>(params[6]) != 0;
 	actor->health = amx_ctof(params[7]);

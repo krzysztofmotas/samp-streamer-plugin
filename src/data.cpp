@@ -64,7 +64,7 @@ Data::Data()
 
 std::size_t Data::getGlobalChunkTickRate(int type)
 {
-	if (type >= 0 && type < STREAMER_MAX_TYPES)
+	if (isValidStreamerType(type))
 	{
 		return globalChunkTickRate[type];
 	}
@@ -73,7 +73,7 @@ std::size_t Data::getGlobalChunkTickRate(int type)
 
 bool Data::setGlobalChunkTickRate(int type, std::size_t value)
 {
-	if (type >= 0 && type < STREAMER_MAX_TYPES)
+	if (isValidStreamerType(type))
 	{
 		globalChunkTickRate[type] = value;
 		return true;
@@ -83,7 +83,7 @@ bool Data::setGlobalChunkTickRate(int type, std::size_t value)
 
 std::size_t Data::getGlobalMaxItems(int type)
 {
-	if (type >= 0 && type < STREAMER_MAX_TYPES)
+	if (isValidStreamerType(type))
 	{
 		return globalMaxItems[type];
 	}
@@ -92,7 +92,7 @@ std::size_t Data::getGlobalMaxItems(int type)
 
 bool Data::setGlobalMaxItems(int type, std::size_t value)
 {
-	if (type >= 0 && type < STREAMER_MAX_TYPES)
+	if (isValidStreamerType(type))
 	{
 		globalMaxItems[type] = value;
 		return true;
@@ -163,7 +163,7 @@ bool Data::setGlobalMaxVisibleItems(int type, std::size_t value)
 
 float Data::getGlobalRadiusMultiplier(int type)
 {
-	if (type >= 0 && type < STREAMER_MAX_TYPES)
+	if (isValidStreamerType(type))
 	{
 		return globalRadiusMultipliers[type];
 	}
@@ -172,7 +172,7 @@ float Data::getGlobalRadiusMultiplier(int type)
 
 bool Data::setGlobalRadiusMultiplier(int type, float value)
 {
-	if (type >= 0 && type < STREAMER_MAX_TYPES)
+	if (isValidStreamerType(type))
 	{
 		globalRadiusMultipliers[type] = value;
 		return true;

@@ -116,7 +116,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetDistanceToItem(AMX *amx, cell *params)
 			position = Utility::getAreaCentre(*a, a->attach ? a->attach->position : a->position);
 			if (Utility::isPlanarArea(a->type))
 			{
-				float distance = static_cast<float>(boost::geometry::distance(Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2])), Eigen::Vector2f(position[0], position[1])));
+				float distance = static_cast<float>(boost::geometry::distance(Utility::readVector2(params, 1), Eigen::Vector2f(position[0], position[1])));
 				Utility::storeFloatInNative(amx, params[6], distance);
 				return 1;
 			}
@@ -143,13 +143,13 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetDistanceToItem(AMX *amx, cell *params)
 	{
 		case 2:
 		{
-			float distance = static_cast<float>(boost::geometry::distance(Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2])), Eigen::Vector2f(position[0], position[1])));
+			float distance = static_cast<float>(boost::geometry::distance(Utility::readVector2(params, 1), Eigen::Vector2f(position[0], position[1])));
 			Utility::storeFloatInNative(amx, params[6], distance);
 			return 1;
 		}
 		case 3:
 		{
-			float distance = static_cast<float>(boost::geometry::distance(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), position));
+			float distance = static_cast<float>(boost::geometry::distance(Utility::readVector3(params, 1), position));
 			Utility::storeFloatInNative(amx, params[6], distance);
 			return 1;
 		}
@@ -220,7 +220,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetDistanceToAreaBoundary(AMX *amx, cell 
 				}
 				case 3:
 				{
-					centerDistance = static_cast<float>(boost::geometry::distance(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), std::get<Eigen::Vector3f>(areaPosition)));
+					centerDistance = static_cast<float>(boost::geometry::distance(Utility::readVector3(params, 1), std::get<Eigen::Vector3f>(areaPosition)));
 					break;
 				}
 				default:
@@ -250,7 +250,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetDistanceToAreaBoundary(AMX *amx, cell 
 				}
 				case 3:
 				{
-					distance = static_cast<float>(boost::geometry::distance(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), std::get<Box3d>(areaPosition)));
+					distance = static_cast<float>(boost::geometry::distance(Utility::readVector3(params, 1), std::get<Box3d>(areaPosition)));
 					break;
 				}
 				default:
@@ -1400,8 +1400,8 @@ cell AMX_NATIVE_CALL Natives::Streamer_CountItems(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::Streamer_GetNearbyItems(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(8);
-	Eigen::Vector2f position2d = Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2]));
-	Eigen::Vector3f position3d = Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3]));
+	Eigen::Vector2f position2d = Utility::readVector2(params, 1);
+	Eigen::Vector3f position3d = Utility::readVector3(params, 1);
 	float range = amx_ctof(params[7]) * amx_ctof(params[7]);
 	int worldId = static_cast<int>(params[8]);
 	std::multimap<float, int> orderedItems;
@@ -1834,7 +1834,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_SetItemPos(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(5);
 	ScopedItemSummaryRefresh summaryRefresh(static_cast<int>(params[1]), static_cast<int>(params[2]));
-	Eigen::Vector3f newpos = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
+	Eigen::Vector3f newpos = Utility::readVector3(params, 3);
 	switch (static_cast<int>(params[1]))
 	{
 		case STREAMER_TYPE_OBJECT:
@@ -2039,7 +2039,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_SetItemOffset(AMX *amx, cell *params)
 	cell result = 0;
 	const Utility::ItemLookup lookup = Utility::withStreamedItem(static_cast<int>(params[1]), static_cast<int>(params[2]), [&](auto &item)
 	{
-		item->positionOffset = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
+		item->positionOffset = Utility::readVector3(params, 3);
 		result = 1;
 	});
 	return Utility::finishItemLookup(lookup, "Streamer_SetItemPosOffset", result);

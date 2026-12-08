@@ -181,6 +181,17 @@ namespace Utility
 	void convertStringToNativeString(AMX *amx, cell output, cell size, const std::string &string);
 	void storeFloatInNative(AMX *amx, cell output, float number);
 	void storeIntegerInNative(AMX *amx, cell output, int number);
+
+	inline Eigen::Vector2f readVector2(const cell *params, int first)
+	{
+		return Eigen::Vector2f(amx_ctof(params[first]), amx_ctof(params[first + 1]));
+	}
+
+	inline Eigen::Vector3f readVector3(const cell *params, int first)
+	{
+		return Eigen::Vector3f(amx_ctof(params[first]), amx_ctof(params[first + 1]), amx_ctof(params[first + 2]));
+	}
+
 }
 
 #endif

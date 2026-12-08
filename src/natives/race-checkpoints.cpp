@@ -30,8 +30,8 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicRaceCP(AMX *amx, cell *params)
 	}
 	Item::SharedRaceCheckpoint raceCheckpoint = Utility::newItem<STREAMER_TYPE_RACE_CP>(amx);
 	raceCheckpoint->type = static_cast<int>(params[1]);
-	raceCheckpoint->position = Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4]));
-	raceCheckpoint->next = Eigen::Vector3f(amx_ctof(params[5]), amx_ctof(params[6]), amx_ctof(params[7]));
+	raceCheckpoint->position = Utility::readVector3(params, 2);
+	raceCheckpoint->next = Utility::readVector3(params, 5);
 	raceCheckpoint->size = amx_ctof(params[8]);
 	Utility::setItemFilters(*raceCheckpoint, params[9], params[10], params[11], params[13]);
 	Utility::setItemStreamDistance(*raceCheckpoint, amx_ctof(params[12]));

@@ -694,7 +694,7 @@ bool Utility::setMaxVisibleItems(int type, std::size_t value, int playerid)
 
 float Utility::getRadiusMultiplier(int type, int playerid)
 {
-	if (type >= 0 && type < STREAMER_MAX_TYPES)
+	if (isValidStreamerType(type))
 	{
 		if (playerid >= 0 && playerid < PLAYER_POOL_SIZE)
 		{
@@ -710,7 +710,7 @@ float Utility::getRadiusMultiplier(int type, int playerid)
 
 bool Utility::setRadiusMultiplier(int type, float value, int playerid)
 {
-	if (type >= 0 && type < STREAMER_MAX_TYPES)
+	if (isValidStreamerType(type))
 	{
 		if (playerid >= 0 && playerid < PLAYER_POOL_SIZE)
 		{

@@ -22,6 +22,12 @@
 #include "../utility/item-lookup.h"
 #include "../streaming/item-traits.h"
 
+static void setUpdateWorldAndInterior(Player &player, int worldId, int interiorId)
+{
+	player.worldId = worldId >= 0 ? worldId : ompgdk::GetPlayerVirtualWorld(player.playerId);
+	player.interiorId = interiorId >= 0 ? interiorId : ompgdk::GetPlayerInterior(player.playerId);
+}
+
 cell AMX_NATIVE_CALL Natives::Streamer_ProcessActiveItems(AMX *amx, cell *params)
 {
 	core->getStreamer()->processActiveItems();
@@ -78,31 +84,23 @@ cell AMX_NATIVE_CALL Natives::Streamer_ToggleItemUpdate(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(3);
 	Player *p = Utility::findPlayer(static_cast<int>(params[1]));
-	if (!p)
+	if (!p || !isValidStreamerType(static_cast<int>(params[2])))
 	{
 		return 0;
 	}
-	if (static_cast<int>(params[2]) >= 0 && static_cast<int>(params[2]) < STREAMER_MAX_TYPES)
-	{
-		p->enabledItems.set(static_cast<size_t>(params[2]), params[3] != 0);
-		return 1;
-	}
-	return 0;
+	p->enabledItems.set(static_cast<size_t>(params[2]), params[3] != 0);
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::Streamer_IsToggleItemUpdate(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
 	Player *p = Utility::findPlayer(static_cast<int>(params[1]));
-	if (!p)
+	if (!p || !isValidStreamerType(static_cast<int>(params[2])))
 	{
 		return 0;
 	}
-	if (static_cast<int>(params[2]) >= 0 && static_cast<int>(params[2]) < STREAMER_MAX_TYPES)
-	{
-		return static_cast<cell>(p->enabledItems.test(params[2]) != 0);
-	}
-	return 0;
+	return static_cast<cell>(p->enabledItems.test(params[2]) != 0);
 }
 
 cell AMX_NATIVE_CALL Natives::Streamer_GetLastUpdateTime(AMX *amx, cell *params)
@@ -120,8 +118,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_Update(AMX *amx, cell *params)
 	{
 		return 0;
 	}
-	p->interiorId = ompgdk::GetPlayerInterior(p->playerId);
-	p->worldId = ompgdk::GetPlayerVirtualWorld(p->playerId);
+	setUpdateWorldAndInterior(*p, -1, -1);
 	Utility::readPlayerStreamPosition(*p);
 	core->getStreamer()->startManualUpdate(*p, static_cast<int>(params[2]));
 	return 1;
@@ -131,41 +128,28 @@ cell AMX_NATIVE_CALL Natives::Streamer_UpdateEx(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(9);
 	Player *p = Utility::findPlayer(static_cast<int>(params[1]));
-	if (p)
+	if (!p)
 	{
-		p->position = Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4]));
-		if (static_cast<int>(params[5]) >= 0)
-		{
-			p->worldId = static_cast<int>(params[5]);
-		}
-		else
-		{
-			p->worldId = ompgdk::GetPlayerVirtualWorld(p->playerId);
-		}
-		if (static_cast<int>(params[6]) >= 0)
-		{
-			p->interiorId = static_cast<int>(params[6]);
-		}
-		else
-		{
-			p->interiorId = ompgdk::GetPlayerInterior(p->playerId);
-		}
-		if (static_cast<int>(params[8]) >= 0)
-		{
-			ompgdk::SetPlayerPos(p->playerId, p->position[0], p->position[1], p->position[2]);
-			if (static_cast<int>(params[9]))
-			{
-				ompgdk::TogglePlayerControllable(p->playerId, false);
-			}
-			p->delayedUpdate = true;
-			p->delayedUpdateType = static_cast<int>(params[7]);
-			p->delayedUpdateTime = std::chrono::steady_clock::now() + std::chrono::milliseconds(static_cast<int>(params[8]));
-			p->delayedUpdateFreeze = static_cast<int>(params[9]) != 0;
-		}
-		core->getStreamer()->startManualUpdate(*p, static_cast<int>(params[7]));
-		return 1;
+		return 0;
 	}
-	return 0;
+	int type = static_cast<int>(params[7]), compensatedTime = static_cast<int>(params[8]);
+	bool freezePlayer = static_cast<int>(params[9]) != 0;
+	p->position = Utility::readVector3(params, 2);
+	setUpdateWorldAndInterior(*p, static_cast<int>(params[5]), static_cast<int>(params[6]));
+	if (compensatedTime >= 0)
+	{
+		ompgdk::SetPlayerPos(p->playerId, p->position[0], p->position[1], p->position[2]);
+		if (freezePlayer)
+		{
+			ompgdk::TogglePlayerControllable(p->playerId, false);
+		}
+		p->delayedUpdate = true;
+		p->delayedUpdateType = type;
+		p->delayedUpdateTime = std::chrono::steady_clock::now() + std::chrono::milliseconds(compensatedTime);
+		p->delayedUpdateFreeze = freezePlayer;
+	}
+	core->getStreamer()->startManualUpdate(*p, type);
+	return 1;
 }
 
 cell AMX_NATIVE_CALL Natives::Streamer_QueueObjectDiscovery(AMX *amx, cell *params)
@@ -192,9 +176,8 @@ cell AMX_NATIVE_CALL Natives::Streamer_QueueObjectDiscovery(AMX *amx, cell *para
 	Eigen::Vector3f savedPosition = p->position;
 	int savedWorldId = p->worldId;
 	int savedInteriorId = p->interiorId;
-	p->position = Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4]));
-	p->worldId = static_cast<int>(params[5]) >= 0 ? static_cast<int>(params[5]) : ompgdk::GetPlayerVirtualWorld(p->playerId);
-	p->interiorId = static_cast<int>(params[6]) >= 0 ? static_cast<int>(params[6]) : ompgdk::GetPlayerInterior(p->playerId);
+	p->position = Utility::readVector3(params, 2);
+	setUpdateWorldAndInterior(*p, static_cast<int>(params[5]), static_cast<int>(params[6]));
 	p->removedObjects.clear();
 	p->processingChunks.reset(STREAMER_TYPE_OBJECT);
 	core->getStreamer()->processActiveItems();
