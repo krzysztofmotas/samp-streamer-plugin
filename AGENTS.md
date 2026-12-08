@@ -13,6 +13,7 @@ Fork of the SA-MP/open.mp streamer plugin used by the PMS server. C++17, built w
 
 Item lookup and lifecycle, `src/utility/item-lookup.h`:
 - `ItemContainer<STREAMER_TYPE_*>`: per type container, id field, grid insertion and destroy function. Add new per type knowledge here instead of a new `switch (type)`.
+- `forEachViewer(&Player::internalObjects, id, callback(Player &, int internalId))` for every "players who see this item" loop; `forEachPlayerWithLanguage` adds a language filter.
 - `findPlayer(id)` returns `Player *` or `nullptr`; `findItem<Type>(id)` returns a reference to the `Shared*` in the container or an empty one. Start with `if (!item) return ...;` instead of nesting the whole function under `if (it != end())`.
 - `withItem<Types...>`, `withAnyItem`, `withStreamedItem`, `withCallbackItem` dispatch a runtime type to a generic lambda; `finishItemLookup` logs an invalid type.
 - `isValidItem<Type>`, `destroyItem<Type>`, `canCreateItem<Type>`, `newItem<Type>(amx)`, `registerItem<Type>(item)` cover `IsValid*`, `Destroy*` and the start and end of every `Create*` native.
@@ -26,6 +27,7 @@ Item fields, `src/utility/misc.h` and `amx.h`:
 - Strings to and from Pawn: `convertNativeStringToString`, `convertStringToNativeString`; never call `amx_GetAddr`/`amx_SetString` directly.
 - Per player settings with a global fallback (`get`/`setChunkTickRate`, `MaxVisibleItems`, `RadiusMultiplier` in `misc.cpp`): one `*Setting(Player &, int type)` accessor per setting, returning `nullptr` for types without a per player value; `findPlayerSetting`/`setPlayerSetting` do the rest. Setting a type without a per player value for one connected player returns 0 and never falls back to the global value.
 - Native parameters: `readVector2(params, first)`/`readVector3(params, first)` for consecutive float coordinates; `isValidStreamerType(type)` (`common.h`) for any `STREAMER_TYPE_*` range check.
+- Moving objects: `hasMoveRotation`, `restartObjectMove` (after the position or target changes), `restartObjectMoveRotation` (after the rotation changes).
 - `setTextLabelAttachment`, `setObjectPosition`, `extendAttachedObjectStreamDistance`, `restoreObjectStreamDistance`, `createInternalActor`, `findPlayerInternalActor`.
 
 Manipulation natives (`src/manipulation/`):

@@ -215,22 +215,18 @@ Eigen::Vector3f Utility::getAreaCentre(const Item::Area &area, const std::varian
 template<typename F>
 static void sendToObjectViewers(const Item::Object &object, bool rotation, F send)
 {
-	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
+	forEachViewer(&Player::internalObjects, object.objectId, [&](Player &player, int internalId)
 	{
-		std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(object.objectId);
-		if (i != p->second.internalObjects.end())
+		if (object.unreliableUpdates)
 		{
-			if (object.unreliableUpdates)
-			{
-				core->getUnreliableUpdates()->begin(p->first);
-			}
-			send(p->first, i->second);
-			if (object.unreliableUpdates)
-			{
-				core->getUnreliableUpdates()->finish(p->second, object.objectId, rotation);
-			}
+			core->getUnreliableUpdates()->begin(player.playerId);
 		}
-	}
+		send(player.playerId, internalId);
+		if (object.unreliableUpdates)
+		{
+			core->getUnreliableUpdates()->finish(player, object.objectId, rotation);
+		}
+	});
 }
 
 void Utility::setTextLabelAttachment(const Item::SharedTextLabel &textLabel, int player, int vehicle)
@@ -283,14 +279,10 @@ void Utility::updateAreaSize(Item::Area &area)
 
 void Utility::sendTextLabelText(const Item::SharedTextLabel &textLabel)
 {
-	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
+	forEachViewer(&Player::internalTextLabels, textLabel->textLabelId, [&](Player &player, int internalId)
 	{
-		std::unordered_map<int, int>::iterator i = p->second.internalTextLabels.find(textLabel->textLabelId);
-		if (i != p->second.internalTextLabels.end())
-		{
-			ompgdk::UpdatePlayer3DTextLabelText(p->first, i->second, textLabel->color, getTextLabelTextForLanguage(textLabel, p->second.language).c_str());
-		}
-	}
+		ompgdk::UpdatePlayer3DTextLabelText(player.playerId, internalId, textLabel->color, getTextLabelTextForLanguage(textLabel, player.language).c_str());
+	});
 }
 
 void Utility::sendObjectPosition(const Item::Object &object)
@@ -378,16 +370,31 @@ void Utility::setObjectPosition(const Item::SharedObject &object, const Eigen::V
 	}
 	if (object->move)
 	{
-		object->move->duration = static_cast<int>((static_cast<float>(boost::geometry::distance(std::get<0>(object->move->position), object->position) / object->move->speed) * 1000.0f));
-		std::get<1>(object->move->position) = object->position;
-		std::get<2>(object->move->position) = (std::get<0>(object->move->position) - object->position) / static_cast<float>(object->move->duration);
-		if ((std::get<0>(object->move->rotation).maxCoeff() + 1000.0f) > std::numeric_limits<float>::epsilon())
-		{
-			std::get<1>(object->move->rotation) = object->rotation;
-			std::get<2>(object->move->rotation) = (std::get<0>(object->move->rotation) - object->rotation) / static_cast<float>(object->move->duration);
-		}
-		object->move->time = std::chrono::steady_clock::now();
+		restartObjectMove(*object);
 	}
+}
+
+bool Utility::hasMoveRotation(const Item::Object::Move &move)
+{
+	return (std::get<0>(move.rotation).maxCoeff() + 1000.0f) > std::numeric_limits<float>::epsilon();
+}
+
+void Utility::restartObjectMoveRotation(Item::Object &object)
+{
+	if (hasMoveRotation(*object.move))
+	{
+		std::get<1>(object.move->rotation) = object.rotation;
+		std::get<2>(object.move->rotation) = (std::get<0>(object.move->rotation) - object.rotation) / static_cast<float>(object.move->duration);
+	}
+}
+
+void Utility::restartObjectMove(Item::Object &object)
+{
+	object.move->duration = static_cast<int>((static_cast<float>(boost::geometry::distance(std::get<0>(object.move->position), object.position) / object.move->speed) * 1000.0f));
+	std::get<1>(object.move->position) = object.position;
+	std::get<2>(object.move->position) = (std::get<0>(object.move->position) - object.position) / static_cast<float>(object.move->duration);
+	restartObjectMoveRotation(object);
+	object.move->time = std::chrono::steady_clock::now();
 }
 
 void Utility::recreateInternalActors(const Item::Actor &actor)
@@ -452,14 +459,10 @@ void Utility::sendPlayerMaterialText(int playerId, int internalId, int index, co
 void Utility::sendObjectMaterialText(const Item::Object &object, int index)
 {
 	const std::shared_ptr<Item::Object::Material::Text> &text = object.materials.at(index).text;
-	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
+	forEachViewer(&Player::internalObjects, object.objectId, [&](Player &player, int internalId)
 	{
-		std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(object.objectId);
-		if (i != p->second.internalObjects.end())
-		{
-			sendPlayerMaterialText(p->first, i->second, index, *text, getMaterialTextForLanguage(text, p->second.language));
-		}
-	}
+		sendPlayerMaterialText(player.playerId, internalId, index, *text, getMaterialTextForLanguage(text, player.language));
+	});
 }
 
 void Utility::sendObjectMaterialLanguageText(const Item::Object &object, int index, int language)
@@ -483,18 +486,13 @@ void Utility::sendTextLabelLanguageText(const Item::SharedTextLabel &textLabel, 
 
 void Utility::forEachPlayerWithLanguage(std::unordered_map<int, int> Player::*internalItems, int itemId, int language, const std::function<void(Player &player, int internalId)> &callback)
 {
-	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
+	forEachViewer(internalItems, itemId, [&](Player &player, int internalId)
 	{
-		if (p->second.language != language)
+		if (player.language == language)
 		{
-			continue;
+			callback(player, internalId);
 		}
-		std::unordered_map<int, int>::iterator i = (p->second.*internalItems).find(itemId);
-		if (i != (p->second.*internalItems).end())
-		{
-			callback(p->second, i->second);
-		}
-	}
+	});
 }
 
 bool Utility::readPlayerStreamPosition(Player &player)

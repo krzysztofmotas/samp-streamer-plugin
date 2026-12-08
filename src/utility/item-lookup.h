@@ -140,6 +140,19 @@ namespace Utility
 		return withItem<STREAMER_TYPE_OBJECT, STREAMER_TYPE_PICKUP, STREAMER_TYPE_CP, STREAMER_TYPE_RACE_CP, STREAMER_TYPE_MAP_ICON, STREAMER_TYPE_3D_TEXT_LABEL>(type, id, callback);
 	}
 
+	template<typename F>
+	inline void forEachViewer(std::unordered_map<int, int> Player::*internalItems, int itemId, F callback)
+	{
+		for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
+		{
+			std::unordered_map<int, int>::iterator i = (p->second.*internalItems).find(itemId);
+			if (i != (p->second.*internalItems).end())
+			{
+				callback(p->second, i->second);
+			}
+		}
+	}
+
 	inline Player *findPlayer(int playerId)
 	{
 		std::unordered_map<int, Player>::iterator p = core->getData()->players.find(playerId);

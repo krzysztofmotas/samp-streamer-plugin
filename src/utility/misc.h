@@ -33,6 +33,9 @@ namespace Utility
 	bool isPlanarArea(int type);
 	Eigen::Vector3f getAreaCentre(const Item::Area &area, const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &position);
 	void setObjectPosition(const Item::SharedObject &object, const Eigen::Vector3f &position);
+	bool hasMoveRotation(const Item::Object::Move &move);
+	void restartObjectMoveRotation(Item::Object &object);
+	void restartObjectMove(Item::Object &object);
 	void extendAttachedObjectStreamDistance(Item::Object &object);
 	void restoreObjectStreamDistance(Item::Object &object);
 	void sendObjectPosition(const Item::Object &object);
