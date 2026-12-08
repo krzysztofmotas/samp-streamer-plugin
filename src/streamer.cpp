@@ -101,38 +101,25 @@ void Streamer::startAutomaticUpdate()
 		}
 		if (++tickCount >= tickRate)
 		{
+			const std::size_t actorPasses = static_cast<std::size_t>(std::count(core->getData()->typePriority.begin(), core->getData()->typePriority.end(), STREAMER_TYPE_ACTOR));
 			for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
 			{
 				std::vector<SharedCell> cells;
 				core->getGrid()->findMinimalCellsForPlayer(p->second, cells);
 
-				for (std::vector<int>::const_iterator t = core->getData()->typePriority.begin(); t != core->getData()->typePriority.end(); ++t)
+				for (std::size_t i = 0; i < actorPasses; ++i)
 				{
-					switch (*t)
+					if (!core->getData()->actors.empty() && p->second.enabledItems[STREAMER_TYPE_ACTOR])
 					{
-						case STREAMER_TYPE_ACTOR:
-						{
-							if (!core->getData()->actors.empty() && p->second.enabledItems[STREAMER_TYPE_ACTOR])
-							{
-								discoverActors(p->second, cells);
-							}
-							break;
-						}
+						discoverActors(p->second, cells);
 					}
 				}
 			}
 
-			for (std::vector<int>::const_iterator t = core->getData()->typePriority.begin(); t != core->getData()->typePriority.end(); ++t)
+			for (std::size_t i = 0; i < actorPasses; ++i)
 			{
-				switch (*t)
-				{
-					case STREAMER_TYPE_ACTOR:
-					{
-						Utility::processPendingDestroyedActors();
-						streamActors();
-						break;
-					}
-				}
+				Utility::processPendingDestroyedActors();
+				streamActors();
 			}
 			executeCallbacks();
 			tickCount = 0;
@@ -172,6 +159,28 @@ void Streamer::startManualUpdate(Player &player, int type)
 	player.enabledItems = enabledItems;
 }
 
+template<typename Traits>
+bool Streamer::showDelayedItem(Player &player)
+{
+	int &delayedItem = Traits::delayedItem(player);
+	if (!delayedItem)
+	{
+		return false;
+	}
+	typename std::unordered_map<int, typename Traits::SharedItem>::const_iterator i = Traits::items().find(delayedItem);
+	if (i != Traits::items().end())
+	{
+		Traits::show(player, *i->second);
+		if (i->second->streamCallbacks)
+		{
+			streamInCallbacks.push_back(std::make_tuple(Traits::type, i->first, player.playerId));
+		}
+		Traits::visibleItem(player) = i->first;
+	}
+	delayedItem = 0;
+	return true;
+}
+
 void Streamer::performPlayerUpdate(Player &player, bool automatic)
 {
 	Profiler::Scope profilerScope(Profiler::SECTION_PLAYER_UPDATE);
@@ -184,7 +193,7 @@ void Streamer::performPlayerUpdate(Player &player, bool automatic)
 		if (!player.updateUsingCameraPosition)
 		{
 			int state = ompgdk::GetPlayerState(player.playerId);
-			if ((state != PlayerState::PlayerState_None && state != PlayerState::PlayerState_Wasted) || (state == PlayerState::PlayerState_Spectating && !player.requestingClass))
+			if (state != PlayerState::PlayerState_None && state != PlayerState::PlayerState_Wasted)
 			{
 				if (!Utility::readPlayerStreamPosition(player))
 				{
@@ -226,33 +235,9 @@ void Streamer::performPlayerUpdate(Player &player, bool automatic)
 				update = false;
 			}
 		}
-		if (player.delayedCheckpoint)
+		if (!showDelayedItem<Streaming::CheckpointTraits>(player))
 		{
-			std::unordered_map<int, Item::SharedCheckpoint>::iterator c = core->getData()->checkpoints.find(player.delayedCheckpoint);
-			if (c != core->getData()->checkpoints.end())
-			{
-				ompgdk::SetPlayerCheckpoint(player.playerId, c->second->position[0], c->second->position[1], c->second->position[2], c->second->size);
-				if (c->second->streamCallbacks)
-				{
-					streamInCallbacks.push_back(std::make_tuple(STREAMER_TYPE_CP, c->first, player.playerId));
-				}
-				player.visibleCheckpoint = c->first;
-			}
-			player.delayedCheckpoint = 0;
-		}
-		else if (player.delayedRaceCheckpoint)
-		{
-			std::unordered_map<int, Item::SharedRaceCheckpoint>::iterator r = core->getData()->raceCheckpoints.find(player.delayedRaceCheckpoint);
-			if (r != core->getData()->raceCheckpoints.end())
-			{
-				ompgdk::SetPlayerRaceCheckpoint(player.playerId, r->second->type, r->second->position[0], r->second->position[1], r->second->position[2], r->second->next[0], r->second->next[1], r->second->next[2], r->second->size);
-				if (r->second->streamCallbacks)
-				{
-					streamInCallbacks.push_back(std::make_tuple(STREAMER_TYPE_RACE_CP, r->first, player.playerId));
-				}
-				player.visibleRaceCheckpoint = r->first;
-			}
-			player.delayedRaceCheckpoint = 0;
+			showDelayedItem<Streaming::RaceCheckpointTraits>(player);
 		}
 	}
 	std::vector<SharedCell> cells;
@@ -270,9 +255,9 @@ void Streamer::performPlayerUpdate(Player &player, bool automatic)
 		{
 			player.position += delta;
 		}
-		for (std::vector<int>::const_iterator t = core->getData()->typePriority.begin(); t != core->getData()->typePriority.end(); ++t)
+		if (update)
 		{
-			if (update)
+			for (std::vector<int>::const_iterator t = core->getData()->typePriority.begin(); t != core->getData()->typePriority.end(); ++t)
 			{
 				switch (*t)
 				{

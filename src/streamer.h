@@ -71,6 +71,9 @@ private:
 
 	void performPlayerUpdate(Player &player, bool automatic);
 
+	template<typename Traits>
+	bool showDelayedItem(Player &player);
+
 	void discoverActors(Player &player, const std::vector<SharedCell> &cells);
 	void streamActors();
 

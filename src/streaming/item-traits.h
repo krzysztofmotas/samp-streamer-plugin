@@ -77,6 +77,11 @@ namespace Streaming
 		static inline int &visibleItem(Player &player) { return player.visibleCheckpoint; }
 		static inline int &delayedItem(Player &player) { return player.delayedCheckpoint; }
 
+		static inline void show(const Player &player, const ItemType &item)
+		{
+			ompgdk::SetPlayerCheckpoint(player.playerId, item.position[0], item.position[1], item.position[2], item.size);
+		}
+
 		static inline void hide(Player &player)
 		{
 			ompgdk::DisablePlayerCheckpoint(player.playerId);
@@ -218,6 +223,11 @@ namespace Streaming
 		static inline float distance(const Eigen::Vector3f &position, const ItemType &item) { return getStaticItemDistance(position, item); }
 		static inline int &visibleItem(Player &player) { return player.visibleRaceCheckpoint; }
 		static inline int &delayedItem(Player &player) { return player.delayedRaceCheckpoint; }
+
+		static inline void show(const Player &player, const ItemType &item)
+		{
+			ompgdk::SetPlayerRaceCheckpoint(player.playerId, item.type, item.position[0], item.position[1], item.position[2], item.next[0], item.next[1], item.next[2], item.size);
+		}
 
 		static inline void hide(Player &player)
 		{

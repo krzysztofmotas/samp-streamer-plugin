@@ -17,13 +17,12 @@
 #include "main.h"
 #include "core.h"
 #include "Server/Components/Actors/actors.hpp"
-#include "Server/Components/Classes/classes.hpp"
 #include "Server/Components/Checkpoints/checkpoints.hpp"
 #include "Server/Components/Pickups/pickups.hpp"
 #include "Server/Components/Objects/objects.hpp"
 
 class PlayerEvents : 
-	public PlayerConnectEventHandler, public PlayerSpawnEventHandler, public PlayerShotEventHandler,
+	public PlayerConnectEventHandler, public PlayerShotEventHandler,
 	public Singleton<PlayerEvents>
 {
 	void onPlayerConnect(IPlayer& player) override
@@ -37,16 +36,6 @@ class PlayerEvents :
 				Player player(playerid);
 				core->getData()->players.insert(std::make_pair(playerid, player));
 			}
-		}
-	}
-
-	void onPlayerSpawn(IPlayer& player) override
-	{
-		int playerid = player.getID();
-		std::unordered_map<int, Player>::iterator p = core->getData()->players.find(playerid);
-		if (p != core->getData()->players.end())
-		{
-			p->second.requestingClass = false;
 		}
 	}
 
@@ -172,20 +161,6 @@ class ActorEvents : public ActorEventHandler, public Singleton<ActorEvents>
 				break;
 			}
 		}
-	}
-};
-
-class ClassEvents : public ClassEventHandler, public Singleton<ClassEvents>
-{
-	bool onPlayerRequestClass(IPlayer& player, unsigned int classId) override
-	{
-		int playerid = player.getID();
-		std::unordered_map<int, Player>::iterator p = core->getData()->players.find(playerid);
-		if (p != core->getData()->players.end())
-		{
-			p->second.requestingClass = true;
-		}
-		return true;
 	}
 };
 
@@ -427,7 +402,6 @@ public:
 		objects = components->queryComponent<IObjectsComponent>();
 		pickups = components->queryComponent<IPickupsComponent>();
 		checkpoints = components->queryComponent<ICheckpointsComponent>();
-		classes = components->queryComponent<IClassesComponent>();
 	}
 
 	// Components are freed one by one, so a component freed before this one must not be touched in the destructor
@@ -436,7 +410,6 @@ public:
 		if (component == static_cast<IComponent*>(actors)) actors = nullptr;
 		if (component == static_cast<IComponent*>(objects)) objects = nullptr;
 		if (component == static_cast<IComponent*>(pickups)) pickups = nullptr;
-		if (component == static_cast<IComponent*>(classes)) classes = nullptr;
 		if (component == static_cast<IComponent*>(checkpoints)) checkpoints = nullptr;
 	}
 
@@ -458,11 +431,6 @@ public:
 			pickups->getEventDispatcher().removeEventHandler(PickupEvents::Get());
 		}
 
-		if (classes)
-		{
-			classes->getEventDispatcher().removeEventHandler(ClassEvents::Get());
-		}
-
 		if (checkpoints)
 		{
 			checkpoints->getEventDispatcher().removeEventHandler(CheckpointEvents::Get());
@@ -474,7 +442,6 @@ public:
 		if (players)
 		{
 			players->getPlayerConnectDispatcher().addEventHandler(PlayerEvents::Get());
-			players->getPlayerSpawnDispatcher().addEventHandler(PlayerEvents::Get());
 			players->getPlayerShotDispatcher().addEventHandler(PlayerEvents::Get());
 		}
 
@@ -493,11 +460,6 @@ public:
 			pickups->getEventDispatcher().addEventHandler(PickupEvents::Get());
 		}
 
-		if (classes)
-		{
-			classes->getEventDispatcher().addEventHandler(ClassEvents::Get());
-		}
-
 		if (checkpoints)
 		{
 			checkpoints->getEventDispatcher().addEventHandler(CheckpointEvents::Get());
@@ -509,6 +471,5 @@ private:
 	IPickupsComponent* pickups = nullptr;
 	IObjectsComponent* objects = nullptr;
 	ICheckpointsComponent* checkpoints = nullptr;
-	IClassesComponent* classes = nullptr;
 	IActorsComponent* actors = nullptr;
 };
