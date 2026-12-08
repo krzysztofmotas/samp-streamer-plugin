@@ -633,27 +633,21 @@ cell AMX_NATIVE_CALL Natives::SetDynamicObjectMaterialText(AMX *amx, cell *param
 		return 0;
 	}
 	int index = static_cast<int>(params[2]);
-	if (!o->materials[index].text)
+	Item::Object::Material &material = o->materials[index];
+	if (!material.text)
 	{
-		o->materials[index].text = std::make_shared<Item::Object::Material::Text>();
+		material.text = std::make_shared<Item::Object::Material::Text>();
 	}
-	o->materials[index].text->materialText = Utility::convertNativeStringToString(amx, params[3]);
-	o->materials[index].text->materialSize = static_cast<int>(params[4]);
-	o->materials[index].text->fontFace = Utility::convertNativeStringToString(amx, params[5]);
-	o->materials[index].text->fontSize = static_cast<int>(params[6]);
-	o->materials[index].text->bold = static_cast<int>(params[7]) != 0;
-	o->materials[index].text->fontColor = static_cast<int>(params[8]);
-	o->materials[index].text->backColor = static_cast<int>(params[9]);
-	o->materials[index].text->textAlignment = static_cast<int>(params[10]);
-	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-	{
-		std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->objectId);
-		if (i != p->second.internalObjects.end())
-		{
-			ompgdk::SetPlayerObjectMaterialText(p->first, i->second, Utility::getMaterialTextForLanguage(o->materials[index].text, p->second.language).c_str(), index, o->materials[index].text->materialSize, o->materials[index].text->fontFace.c_str(), o->materials[index].text->fontSize, o->materials[index].text->bold, o->materials[index].text->fontColor, o->materials[index].text->backColor, o->materials[index].text->textAlignment);
-		}
-	}
-	o->materials[index].main.reset();
+	material.text->materialText = Utility::convertNativeStringToString(amx, params[3]);
+	material.text->materialSize = static_cast<int>(params[4]);
+	material.text->fontFace = Utility::convertNativeStringToString(amx, params[5]);
+	material.text->fontSize = static_cast<int>(params[6]);
+	material.text->bold = static_cast<int>(params[7]) != 0;
+	material.text->fontColor = static_cast<int>(params[8]);
+	material.text->backColor = static_cast<int>(params[9]);
+	material.text->textAlignment = static_cast<int>(params[10]);
+	Utility::sendObjectMaterialText(*o, index);
+	material.main.reset();
 	return 1;
 }
 
@@ -672,14 +666,8 @@ cell AMX_NATIVE_CALL Natives::SetDynamicObjectMaterialLangText(AMX *amx, cell *p
 		return 0;
 	}
 	int language = static_cast<int>(params[3]);
-	std::string newText = Utility::convertNativeStringToString(amx, params[4]);
-
-	m->second.text->languageTexts[language] = newText;
-
-	Utility::forEachPlayerWithLanguage(&Player::internalObjects, o->objectId, language, [&](Player &player, int internalId)
-	{
-		ompgdk::SetPlayerObjectMaterialText(player.playerId, internalId, newText.c_str(), index, m->second.text->materialSize, m->second.text->fontFace.c_str(), m->second.text->fontSize, m->second.text->bold, m->second.text->fontColor, m->second.text->backColor, m->second.text->textAlignment);
-	});
+	m->second.text->languageTexts[language] = Utility::convertNativeStringToString(amx, params[4]);
+	Utility::sendObjectMaterialLanguageText(*o, index, language);
 	return 1;
 }
 
@@ -697,9 +685,7 @@ cell AMX_NATIVE_CALL Natives::GetDynamicObjectMaterialLangText(AMX *amx, cell *p
 		return 0;
 	}
 	int language = static_cast<int>(params[3]);
-	cell *text = NULL;
-	amx_GetAddr(amx, params[4], &text);
-	amx_SetString(text, Utility::getMaterialTextForLanguage(m->second.text, language).c_str(), 0, 0, static_cast<size_t>(params[5]));
+	Utility::convertStringToNativeString(amx, params[4], params[5], Utility::getMaterialTextForLanguage(m->second.text, language));
 	return 1;
 }
 
@@ -718,17 +704,11 @@ cell AMX_NATIVE_CALL Natives::RemoveDynamicObjectMaterialLangText(AMX *amx, cell
 		return 0;
 	}
 	int language = static_cast<int>(params[3]);
-	std::unordered_map<int, std::string>::iterator l = m->second.text->languageTexts.find(language);
-	if (l == m->second.text->languageTexts.end())
+	if (!m->second.text->languageTexts.erase(language))
 	{
 		return 0;
 	}
-	m->second.text->languageTexts.erase(l);
-
-	Utility::forEachPlayerWithLanguage(&Player::internalObjects, o->objectId, language, [&](Player &player, int internalId)
-	{
-		ompgdk::SetPlayerObjectMaterialText(player.playerId, internalId, m->second.text->materialText.c_str(), index, m->second.text->materialSize, m->second.text->fontFace.c_str(), m->second.text->fontSize, m->second.text->bold, m->second.text->fontColor, m->second.text->backColor, m->second.text->textAlignment);
-	});
+	Utility::sendObjectMaterialLanguageText(*o, index, language);
 	return 1;
 }
 

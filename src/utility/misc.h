@@ -46,6 +46,10 @@ namespace Utility
 
 	const std::string &getTextLabelTextForLanguage(const Item::SharedTextLabel &textLabel, int language);
 	const std::string &getMaterialTextForLanguage(const std::shared_ptr<Item::Object::Material::Text> &materialText, int language);
+	void sendPlayerMaterialText(int playerId, int internalId, int index, const Item::Object::Material::Text &text, const std::string &value);
+	void sendObjectMaterialText(const Item::Object &object, int index);
+	void sendObjectMaterialLanguageText(const Item::Object &object, int index, int language);
+	void sendTextLabelLanguageText(const Item::SharedTextLabel &textLabel, int language);
 	void forEachPlayerWithLanguage(std::unordered_map<int, int> Player::*internalItems, int itemId, int language, const std::function<void(Player &player, int internalId)> &callback);
 
 	// Every read of a player's streaming position from open.mp goes through here. Returns false and keeps

@@ -22,6 +22,8 @@ Item fields, `src/utility/misc.h` and `amx.h`:
 - `setItemStreamDistance` (keeps static and attach boosted distances), `ensureAnyWorld` (pickups and actors fall back to world -1), `isItemInWorld`.
 - Areas: `setAreaRadius`, `updateAreaSize` (rectangle, cuboid, polygon), `isPlanarArea`, `getAreaCentre`.
 - Updates to viewers: `sendObjectPosition`, `sendObjectRotation`, `sendTextLabelText`, `sendInternalActorsPosition`, `sendInternalActorsHealth`, `recreateInternalActors`, `recreatePlayerPickups`, `Streaming::recreateForViewers<Traits>`. Prefer a direct send over recreating the item when the client supports it.
+- Texts per language: `getTextLabelTextForLanguage`, `getMaterialTextForLanguage`, `sendTextLabelText` (all viewers), `sendTextLabelLanguageText` and `sendObjectMaterialLanguageText` (viewers of one language), `sendObjectMaterialText`, `sendPlayerMaterialText` (one `SetPlayerObjectMaterialText` call).
+- Strings to and from Pawn: `convertNativeStringToString`, `convertStringToNativeString`; never call `amx_GetAddr`/`amx_SetString` directly.
 - `setTextLabelAttachment`, `setObjectPosition`, `extendAttachedObjectStreamDistance`, `restoreObjectStreamDistance`, `createInternalActor`, `findPlayerInternalActor`.
 
 Manipulation natives (`src/manipulation/`):

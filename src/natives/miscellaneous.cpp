@@ -2076,7 +2076,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_SetPlayerLang(AMX *amx, cell *params)
 			{
 				if (m->second.text && !m->second.text->languageTexts.empty())
 				{
-					ompgdk::SetPlayerObjectMaterialText(p->playerId, i->second, Utility::getMaterialTextForLanguage(m->second.text, language).c_str(), m->first, m->second.text->materialSize, m->second.text->fontFace.c_str(), m->second.text->fontSize, m->second.text->bold, m->second.text->fontColor, m->second.text->backColor, m->second.text->textAlignment);
+					Utility::sendPlayerMaterialText(p->playerId, i->second, m->first, *m->second.text, Utility::getMaterialTextForLanguage(m->second.text, language));
 				}
 			}
 		}

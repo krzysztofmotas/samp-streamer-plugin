@@ -70,7 +70,7 @@ Streaming::ObjectMaterialCost Streaming::ObjectTraits::sendMaterials(Player &pla
 		else if (m->second.text)
 		{
 			const std::string &text = Utility::getMaterialTextForLanguage(m->second.text, player.language);
-			ompgdk::SetPlayerObjectMaterialText(player.playerId, internalId, text.c_str(), m->first, m->second.text->materialSize, m->second.text->fontFace.c_str(), m->second.text->fontSize, m->second.text->bold, m->second.text->fontColor, m->second.text->backColor, m->second.text->textAlignment);
+			Utility::sendPlayerMaterialText(player.playerId, internalId, m->first, *m->second.text, text);
 			cost.bytes += StreamCost::MATERIAL_TEXT_BYTES + static_cast<int>(m->second.text->fontFace.length() + text.length());
 			cost.work += StreamCost::MATERIAL_TEXT_WORK;
 			++cost.messages;

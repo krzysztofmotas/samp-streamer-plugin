@@ -61,9 +61,7 @@ cell AMX_NATIVE_CALL Natives::GetDynamic3DTextLabelText(AMX *amx, cell *params)
 	{
 		return 0;
 	}
-	cell *text = NULL;
-	amx_GetAddr(amx, params[2], &text);
-	amx_SetString(text, t->text.c_str(), 0, 0, static_cast<size_t>(params[3]));
+	Utility::convertStringToNativeString(amx, params[2], params[3], t->text);
 	return 1;
 }
 
@@ -107,11 +105,7 @@ cell AMX_NATIVE_CALL Natives::UpdateDynamic3DTextLabelLangText(AMX *amx, cell *p
 	}
 
 	t->languageTexts[language] = newText;
-
-	Utility::forEachPlayerWithLanguage(&Player::internalTextLabels, t->textLabelId, language, [&](Player &player, int internalId)
-	{
-		ompgdk::UpdatePlayer3DTextLabelText(player.playerId, internalId, t->color, newText.c_str());
-	});
+	Utility::sendTextLabelLanguageText(t, language);
 	return 1;
 }
 
@@ -124,9 +118,7 @@ cell AMX_NATIVE_CALL Natives::GetDynamic3DTextLabelLangText(AMX *amx, cell *para
 		return 0;
 	}
 	int language = static_cast<int>(params[2]);
-	cell *text = NULL;
-	amx_GetAddr(amx, params[3], &text);
-	amx_SetString(text, Utility::getTextLabelTextForLanguage(t, language).c_str(), 0, 0, static_cast<size_t>(params[4]));
+	Utility::convertStringToNativeString(amx, params[3], params[4], Utility::getTextLabelTextForLanguage(t, language));
 	return 1;
 }
 
@@ -139,16 +131,10 @@ cell AMX_NATIVE_CALL Natives::RemoveDynamic3DTextLabelLangText(AMX *amx, cell *p
 		return 0;
 	}
 	int language = static_cast<int>(params[2]);
-	std::unordered_map<int, std::string>::iterator l = t->languageTexts.find(language);
-	if (l == t->languageTexts.end())
+	if (!t->languageTexts.erase(language))
 	{
 		return 0;
 	}
-	t->languageTexts.erase(l);
-
-	Utility::forEachPlayerWithLanguage(&Player::internalTextLabels, t->textLabelId, language, [&](Player &player, int internalId)
-	{
-		ompgdk::UpdatePlayer3DTextLabelText(player.playerId, internalId, t->color, t->text.c_str());
-	});
+	Utility::sendTextLabelLanguageText(t, language);
 	return 1;
 }

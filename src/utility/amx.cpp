@@ -380,7 +380,7 @@ std::string Utility::convertNativeStringToString(AMX *amx, cell input)
 	return string ? string : "";
 }
 
-void Utility::convertStringToNativeString(AMX *amx, cell output, cell size, std::string string)
+void Utility::convertStringToNativeString(AMX *amx, cell output, cell size, const std::string &string)
 {
 	cell *address = NULL;
 	amx_GetAddr(amx, output, &address);

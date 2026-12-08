@@ -444,6 +444,43 @@ const std::string &Utility::getMaterialTextForLanguage(const std::shared_ptr<Ite
 	return getTextForLanguage(materialText->languageTexts, materialText->materialText, language);
 }
 
+void Utility::sendPlayerMaterialText(int playerId, int internalId, int index, const Item::Object::Material::Text &text, const std::string &value)
+{
+	ompgdk::SetPlayerObjectMaterialText(playerId, internalId, value.c_str(), index, text.materialSize, text.fontFace.c_str(), text.fontSize, text.bold, text.fontColor, text.backColor, text.textAlignment);
+}
+
+void Utility::sendObjectMaterialText(const Item::Object &object, int index)
+{
+	const std::shared_ptr<Item::Object::Material::Text> &text = object.materials.at(index).text;
+	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
+	{
+		std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(object.objectId);
+		if (i != p->second.internalObjects.end())
+		{
+			sendPlayerMaterialText(p->first, i->second, index, *text, getMaterialTextForLanguage(text, p->second.language));
+		}
+	}
+}
+
+void Utility::sendObjectMaterialLanguageText(const Item::Object &object, int index, int language)
+{
+	const std::shared_ptr<Item::Object::Material::Text> &text = object.materials.at(index).text;
+	const std::string &value = getMaterialTextForLanguage(text, language);
+	forEachPlayerWithLanguage(&Player::internalObjects, object.objectId, language, [&](Player &player, int internalId)
+	{
+		sendPlayerMaterialText(player.playerId, internalId, index, *text, value);
+	});
+}
+
+void Utility::sendTextLabelLanguageText(const Item::SharedTextLabel &textLabel, int language)
+{
+	const std::string &value = getTextLabelTextForLanguage(textLabel, language);
+	forEachPlayerWithLanguage(&Player::internalTextLabels, textLabel->textLabelId, language, [&](Player &player, int internalId)
+	{
+		ompgdk::UpdatePlayer3DTextLabelText(player.playerId, internalId, textLabel->color, value.c_str());
+	});
+}
+
 void Utility::forEachPlayerWithLanguage(std::unordered_map<int, int> Player::*internalItems, int itemId, int language, const std::function<void(Player &player, int internalId)> &callback)
 {
 	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
