@@ -955,7 +955,7 @@ static void applyAttachParentState(const std::shared_ptr<T> &item, bool valid, c
 	}
 	const Eigen::Vector3f previousPosition = item->attach->position;
 	item->attach->position = position;
-	if (item->cell && !position.isApprox(previousPosition))
+	if (item->cell && !position.isApprox(previousPosition) && core->getGrid()->hasCellChanged(item->cell, Eigen::Vector2f(position[0], position[1])))
 	{
 		removeFromGrid(item);
 	}
@@ -1021,7 +1021,7 @@ void Streamer::processAttachedObjects()
 			{
 				object->attach->worlds = parent->second->worlds;
 			}
-			if (object->cell && !object->attach->position.isApprox(previousPosition))
+			if (object->cell && !object->attach->position.isApprox(previousPosition) && core->getGrid()->hasCellChanged(object->cell, Eigen::Vector2f(object->attach->position[0], object->attach->position[1])))
 			{
 				removeFromGrid(object);
 			}
