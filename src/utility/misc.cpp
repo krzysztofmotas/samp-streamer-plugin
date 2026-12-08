@@ -232,6 +232,54 @@ static void sendToObjectViewers(const Item::Object &object, bool rotation, F sen
 	}
 }
 
+void Utility::setTextLabelAttachment(const Item::SharedTextLabel &textLabel, int player, int vehicle)
+{
+	if (player == INVALID_PLAYER_ID && vehicle == INVALID_VEHICLE_ID)
+	{
+		return;
+	}
+	textLabel->attach = std::make_shared<Item::TextLabel::Attach>();
+	textLabel->attach->player = player;
+	textLabel->attach->vehicle = vehicle;
+	if (textLabel->position.cwiseAbs().maxCoeff() > 50.0f)
+	{
+		textLabel->position.setZero();
+	}
+	core->getStreamer()->attachedTextLabels.insert(textLabel);
+}
+
+void Utility::updateAreaSize(Item::Area &area)
+{
+	switch (area.type)
+	{
+		case STREAMER_AREA_TYPE_RECTANGLE:
+		{
+			Box2d &box = std::get<Box2d>(area.position);
+			boost::geometry::correct(box);
+			area.comparableSize = static_cast<float>(boost::geometry::comparable_distance(box.min_corner(), box.max_corner()));
+			area.size = static_cast<float>(boost::geometry::distance(box.min_corner(), box.max_corner()));
+			break;
+		}
+		case STREAMER_AREA_TYPE_CUBOID:
+		{
+			Box3d &box = std::get<Box3d>(area.position);
+			boost::geometry::correct(box);
+			const Eigen::Vector2f min(box.min_corner()[0], box.min_corner()[1]);
+			const Eigen::Vector2f max(box.max_corner()[0], box.max_corner()[1]);
+			area.comparableSize = static_cast<float>(boost::geometry::comparable_distance(min, max));
+			area.size = static_cast<float>(boost::geometry::distance(min, max));
+			break;
+		}
+		case STREAMER_AREA_TYPE_POLYGON:
+		{
+			const Box2d box = boost::geometry::return_envelope<Box2d>(std::get<Polygon2d>(area.position));
+			area.comparableSize = static_cast<float>(boost::geometry::comparable_distance(box.min_corner(), box.max_corner()));
+			area.size = static_cast<float>(boost::geometry::distance(box.min_corner(), box.max_corner()));
+			break;
+		}
+	}
+}
+
 void Utility::sendTextLabelText(const Item::SharedTextLabel &textLabel)
 {
 	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)

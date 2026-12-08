@@ -726,8 +726,7 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 						case STREAMER_AREA_TYPE_CYLINDER:
 						case STREAMER_AREA_TYPE_SPHERE:
 						{
-							a->second->comparableSize = value * value;
-							a->second->size = value;
+							Utility::setAreaRadius(*a->second, value);
 							reassign = true;
 							break;
 						}
@@ -761,27 +760,7 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 			{
 				break;
 			}
-			switch (a->second->type)
-			{
-				case STREAMER_AREA_TYPE_RECTANGLE:
-				{
-					Box2d &box = std::get<Box2d>(a->second->position);
-					boost::geometry::correct(box);
-					a->second->comparableSize = static_cast<float>(boost::geometry::comparable_distance(box.min_corner(), box.max_corner()));
-					a->second->size = static_cast<float>(boost::geometry::distance(box.min_corner(), box.max_corner()));
-					break;
-				}
-				case STREAMER_AREA_TYPE_CUBOID:
-				{
-					Box3d &box = std::get<Box3d>(a->second->position);
-					boost::geometry::correct(box);
-					const Eigen::Vector2f min(box.min_corner()[0], box.min_corner()[1]);
-					const Eigen::Vector2f max(box.max_corner()[0], box.max_corner()[1]);
-					a->second->comparableSize = static_cast<float>(boost::geometry::comparable_distance(min, max));
-					a->second->size = static_cast<float>(boost::geometry::distance(min, max));
-					break;
-				}
-			}
+			Utility::updateAreaSize(*a->second);
 			core->getGrid()->removeArea(a->second, true);
 			return 1;
 		}

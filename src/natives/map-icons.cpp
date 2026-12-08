@@ -19,52 +19,34 @@
 #include "../natives.h"
 #include "../core.h"
 #include "../utility.h"
+#include "../utility/item-lookup.h"
 
 cell AMX_NATIVE_CALL Natives::CreateDynamicMapIcon(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(12);
-	if (core->getData()->getGlobalMaxItems(STREAMER_TYPE_MAP_ICON) == core->getData()->mapIcons.size())
+	if (!Utility::canCreateItem<STREAMER_TYPE_MAP_ICON>())
 	{
 		return INVALID_STREAMER_ID;
 	}
-	int mapIconId = Item::MapIcon::identifier.get();
-	Item::SharedMapIcon mapIcon(new Item::MapIcon);
-	mapIcon->amx = amx;
-	mapIcon->mapIconId = mapIconId;
+	Item::SharedMapIcon mapIcon = Utility::newItem<STREAMER_TYPE_MAP_ICON>(amx);
 	mapIcon->position = Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3]));
 	mapIcon->type = static_cast<int>(params[4]);
 	mapIcon->color = static_cast<int>(params[5]);
-	Utility::addToContainer(mapIcon->worlds, static_cast<int>(params[6]));
-	Utility::addToContainer(mapIcon->interiors, static_cast<int>(params[7]));
-	Utility::addToContainer(mapIcon->players, static_cast<int>(params[8]));
+	Utility::setItemFilters(*mapIcon, params[6], params[7], params[8], params[11]);
 	Utility::setItemStreamDistance(*mapIcon, amx_ctof(params[9]));
 	mapIcon->style = static_cast<int>(params[10]);
-	Utility::addToContainer(mapIcon->areas, static_cast<int>(params[11]));
 	mapIcon->priority = static_cast<int>(params[12]);
-	core->getGrid()->addMapIcon(mapIcon);
-	core->getData()->mapIcons.insert(std::make_pair(mapIconId, mapIcon));
-	return static_cast<cell>(mapIconId);
+	return Utility::registerItem<STREAMER_TYPE_MAP_ICON>(mapIcon);
 }
 
 cell AMX_NATIVE_CALL Natives::DestroyDynamicMapIcon(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedMapIcon>::iterator m = core->getData()->mapIcons.find(static_cast<int>(params[1]));
-	if (m != core->getData()->mapIcons.end())
-	{
-		Utility::destroyMapIcon(m);
-		return 1;
-	}
-	return 0;
+	return Utility::destroyItem<STREAMER_TYPE_MAP_ICON>(static_cast<int>(params[1]));
 }
 
 cell AMX_NATIVE_CALL Natives::IsValidDynamicMapIcon(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedMapIcon>::iterator m = core->getData()->mapIcons.find(static_cast<int>(params[1]));
-	if (m != core->getData()->mapIcons.end())
-	{
-		return 1;
-	}
-	return 0;
+	return Utility::isValidItem<STREAMER_TYPE_MAP_ICON>(static_cast<int>(params[1]));
 }

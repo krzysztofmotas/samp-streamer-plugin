@@ -19,134 +19,93 @@
 #include "../natives.h"
 #include "../core.h"
 #include "../utility.h"
+#include "../utility/item-lookup.h"
 
 cell AMX_NATIVE_CALL Natives::CreateDynamicCircle(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(7);
-	if (core->getData()->getGlobalMaxItems(STREAMER_TYPE_AREA) == core->getData()->areas.size())
+	if (!Utility::canCreateItem<STREAMER_TYPE_AREA>())
 	{
 		return INVALID_STREAMER_ID;
 	}
-	int areaId = Item::Area::identifier.get();
-	Item::SharedArea area(new Item::Area);
-	area->amx = amx;
-	area->areaId = areaId;
+	Item::SharedArea area = Utility::newItem<STREAMER_TYPE_AREA>(amx);
 	area->type = STREAMER_AREA_TYPE_CIRCLE;
 	area->position = Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2]));
-	area->comparableSize = amx_ctof(params[3]) * amx_ctof(params[3]);
-	area->size = amx_ctof(params[3]);
-	Utility::addToContainer(area->worlds, static_cast<int>(params[4]));
-	Utility::addToContainer(area->interiors, static_cast<int>(params[5]));
-	Utility::addToContainer(area->players, static_cast<int>(params[6]));
+	Utility::setAreaRadius(*area, amx_ctof(params[3]));
+	Utility::setItemFilters(*area, params[4], params[5], params[6]);
 	area->priority = static_cast<int>(params[7]);
-	core->getGrid()->addArea(area);
-	core->getData()->areas.insert(std::make_pair(areaId, area));
-	return static_cast<cell>(areaId);
+	return Utility::registerItem<STREAMER_TYPE_AREA>(area);
 }
 
 cell AMX_NATIVE_CALL Natives::CreateDynamicCylinder(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(9);
-	if (core->getData()->getGlobalMaxItems(STREAMER_TYPE_AREA) == core->getData()->areas.size())
+	if (!Utility::canCreateItem<STREAMER_TYPE_AREA>())
 	{
 		return INVALID_STREAMER_ID;
 	}
-	int areaId = Item::Area::identifier.get();
-	Item::SharedArea area(new Item::Area);
-	area->amx = amx;
-	area->areaId = areaId;
+	Item::SharedArea area = Utility::newItem<STREAMER_TYPE_AREA>(amx);
 	area->type = STREAMER_AREA_TYPE_CYLINDER;
 	area->position = Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2]));
 	area->height = Eigen::Vector2f(amx_ctof(params[3]), amx_ctof(params[4]));
-	area->comparableSize = amx_ctof(params[5]) * amx_ctof(params[5]);
-	area->size = amx_ctof(params[5]);
-	Utility::addToContainer(area->worlds, static_cast<int>(params[6]));
-	Utility::addToContainer(area->interiors, static_cast<int>(params[7]));
-	Utility::addToContainer(area->players, static_cast<int>(params[8]));
+	Utility::setAreaRadius(*area, amx_ctof(params[5]));
+	Utility::setItemFilters(*area, params[6], params[7], params[8]);
 	area->priority = static_cast<int>(params[9]);
-	core->getGrid()->addArea(area);
-	core->getData()->areas.insert(std::make_pair(areaId, area));
-	return static_cast<cell>(areaId);
+	return Utility::registerItem<STREAMER_TYPE_AREA>(area);
 }
 
 cell AMX_NATIVE_CALL Natives::CreateDynamicSphere(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(8);
-	if (core->getData()->getGlobalMaxItems(STREAMER_TYPE_AREA) == core->getData()->areas.size())
+	if (!Utility::canCreateItem<STREAMER_TYPE_AREA>())
 	{
 		return INVALID_STREAMER_ID;
 	}
-	int areaId = Item::Area::identifier.get();
-	Item::SharedArea area(new Item::Area);
-	area->amx = amx;
-	area->areaId = areaId;
+	Item::SharedArea area = Utility::newItem<STREAMER_TYPE_AREA>(amx);
 	area->type = STREAMER_AREA_TYPE_SPHERE;
 	area->position = Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3]));
-	area->comparableSize = amx_ctof(params[4]) * amx_ctof(params[4]);
-	area->size = amx_ctof(params[4]);
-	Utility::addToContainer(area->worlds, static_cast<int>(params[5]));
-	Utility::addToContainer(area->interiors, static_cast<int>(params[6]));
-	Utility::addToContainer(area->players, static_cast<int>(params[7]));
+	Utility::setAreaRadius(*area, amx_ctof(params[4]));
+	Utility::setItemFilters(*area, params[5], params[6], params[7]);
 	area->priority = static_cast<int>(params[8]);
-	core->getGrid()->addArea(area);
-	core->getData()->areas.insert(std::make_pair(areaId, area));
-	return static_cast<cell>(areaId);
+	return Utility::registerItem<STREAMER_TYPE_AREA>(area);
 }
 
 cell AMX_NATIVE_CALL Natives::CreateDynamicRectangle(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(8);
-	if (core->getData()->getGlobalMaxItems(STREAMER_TYPE_AREA) == core->getData()->areas.size())
+	if (!Utility::canCreateItem<STREAMER_TYPE_AREA>())
 	{
 		return INVALID_STREAMER_ID;
 	}
-	int areaId = Item::Area::identifier.get();
-	Item::SharedArea area(new Item::Area);
-	area->amx = amx;
-	area->areaId = areaId;
+	Item::SharedArea area = Utility::newItem<STREAMER_TYPE_AREA>(amx);
 	area->type = STREAMER_AREA_TYPE_RECTANGLE;
 	area->position = Box2d(Eigen::Vector2f(amx_ctof(params[1]), amx_ctof(params[2])), Eigen::Vector2f(amx_ctof(params[3]), amx_ctof(params[4])));
-	boost::geometry::correct(std::get<Box2d>(area->position));
-	area->comparableSize = static_cast<float>(boost::geometry::comparable_distance(std::get<Box2d>(area->position).min_corner(), std::get<Box2d>(area->position).max_corner()));
-	area->size = static_cast<float>(boost::geometry::distance(std::get<Box2d>(area->position).min_corner(), std::get<Box2d>(area->position).max_corner()));
-	Utility::addToContainer(area->worlds, static_cast<int>(params[5]));
-	Utility::addToContainer(area->interiors, static_cast<int>(params[6]));
-	Utility::addToContainer(area->players, static_cast<int>(params[7]));
+	Utility::updateAreaSize(*area);
+	Utility::setItemFilters(*area, params[5], params[6], params[7]);
 	area->priority = static_cast<int>(params[8]);
-	core->getGrid()->addArea(area);
-	core->getData()->areas.insert(std::make_pair(areaId, area));
-	return static_cast<cell>(areaId);
+	return Utility::registerItem<STREAMER_TYPE_AREA>(area);
 }
 
 cell AMX_NATIVE_CALL Natives::CreateDynamicCuboid(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(10);
-	if (core->getData()->getGlobalMaxItems(STREAMER_TYPE_AREA) == core->getData()->areas.size())
+	if (!Utility::canCreateItem<STREAMER_TYPE_AREA>())
 	{
 		return INVALID_STREAMER_ID;
 	}
-	int areaId = Item::Area::identifier.get();
-	Item::SharedArea area(new Item::Area);
-	area->amx = amx;
-	area->areaId = areaId;
+	Item::SharedArea area = Utility::newItem<STREAMER_TYPE_AREA>(amx);
 	area->type = STREAMER_AREA_TYPE_CUBOID;
 	area->position = Box3d(Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3])), Eigen::Vector3f(amx_ctof(params[4]), amx_ctof(params[5]), amx_ctof(params[6])));
-	boost::geometry::correct(std::get<Box3d>(area->position));
-	area->comparableSize = static_cast<float>(boost::geometry::comparable_distance(Eigen::Vector2f(std::get<Box3d>(area->position).min_corner()[0], std::get<Box3d>(area->position).min_corner()[1]), Eigen::Vector2f(std::get<Box3d>(area->position).max_corner()[0], std::get<Box3d>(area->position).max_corner()[1])));
-	area->size = static_cast<float>(boost::geometry::distance(Eigen::Vector2f(std::get<Box3d>(area->position).min_corner()[0], std::get<Box3d>(area->position).min_corner()[1]), Eigen::Vector2f(std::get<Box3d>(area->position).max_corner()[0], std::get<Box3d>(area->position).max_corner()[1])));
-	Utility::addToContainer(area->worlds, static_cast<int>(params[7]));
-	Utility::addToContainer(area->interiors, static_cast<int>(params[8]));
-	Utility::addToContainer(area->players, static_cast<int>(params[9]));
+	Utility::updateAreaSize(*area);
+	Utility::setItemFilters(*area, params[7], params[8], params[9]);
 	area->priority = static_cast<int>(params[10]);
-	core->getGrid()->addArea(area);
-	core->getData()->areas.insert(std::make_pair(areaId, area));
-	return static_cast<cell>(areaId);
+	return Utility::registerItem<STREAMER_TYPE_AREA>(area);
 }
 
 cell AMX_NATIVE_CALL Natives::CreateDynamicPolygon(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(8);
-	if (core->getData()->getGlobalMaxItems(STREAMER_TYPE_AREA) == core->getData()->areas.size())
+	if (!Utility::canCreateItem<STREAMER_TYPE_AREA>())
 	{
 		return INVALID_STREAMER_ID;
 	}
@@ -155,47 +114,27 @@ cell AMX_NATIVE_CALL Natives::CreateDynamicPolygon(AMX *amx, cell *params)
 		Utility::logError("CreateDynamicPolygon: Number of points must be divisible by 2 and bigger or equal to 6.");
 		return INVALID_STREAMER_ID;
 	}
-	int areaId = Item::Area::identifier.get();
-	Item::SharedArea area(new Item::Area);
-	area->amx = amx;
-	area->areaId = areaId;
+	Item::SharedArea area = Utility::newItem<STREAMER_TYPE_AREA>(amx);
 	area->type = STREAMER_AREA_TYPE_POLYGON;
 	Utility::convertArrayToPolygon(amx, params[1], params[4], std::get<Polygon2d>(area->position));
 	area->height = Eigen::Vector2f(amx_ctof(params[2]), amx_ctof(params[3]));
-	Box2d box = boost::geometry::return_envelope<Box2d>(std::get<Polygon2d>(area->position));
-	area->comparableSize = static_cast<float>(boost::geometry::comparable_distance(box.min_corner(), box.max_corner()));
-	area->size = static_cast<float>(boost::geometry::distance(box.min_corner(), box.max_corner()));
-	Utility::addToContainer(area->worlds, static_cast<int>(params[5]));
-	Utility::addToContainer(area->interiors, static_cast<int>(params[6]));
-	Utility::addToContainer(area->players, static_cast<int>(params[7]));
+	Utility::updateAreaSize(*area);
+	Utility::setItemFilters(*area, params[5], params[6], params[7]);
 	area->priority = static_cast<int>(params[8]);
-	core->getGrid()->addArea(area);
-	core->getData()->areas.insert(std::make_pair(areaId, area));
-	return static_cast<cell>(areaId);
+	return Utility::registerItem<STREAMER_TYPE_AREA>(area);
 }
 
 cell AMX_NATIVE_CALL Natives::DestroyDynamicArea(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
 	Utility::executeFinalAreaCallbacks(static_cast<int>(params[1]));
-	std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[1]));
-	if (a != core->getData()->areas.end())
-	{
-		Utility::destroyArea(a);
-		return 1;
-	}
-	return 0;
+	return Utility::destroyItem<STREAMER_TYPE_AREA>(static_cast<int>(params[1]));
 }
 
 cell AMX_NATIVE_CALL Natives::IsValidDynamicArea(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[1]));
-	if (a != core->getData()->areas.end())
-	{
-		return 1;
-	}
-	return 0;
+	return Utility::isValidItem<STREAMER_TYPE_AREA>(static_cast<int>(params[1]));
 }
 
 cell AMX_NATIVE_CALL Natives::GetDynamicAreaType(AMX *amx, cell *params)

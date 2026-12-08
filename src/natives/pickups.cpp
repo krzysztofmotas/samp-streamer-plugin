@@ -19,52 +19,34 @@
 #include "../natives.h"
 #include "../core.h"
 #include "../utility.h"
+#include "../utility/item-lookup.h"
 
 cell AMX_NATIVE_CALL Natives::CreateDynamicPickup(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(11);
-	if (core->getData()->getGlobalMaxItems(STREAMER_TYPE_PICKUP) == core->getData()->pickups.size())
+	if (!Utility::canCreateItem<STREAMER_TYPE_PICKUP>())
 	{
 		return INVALID_STREAMER_ID;
 	}
-	int pickupId = Item::Pickup::identifier.get();
-	Item::SharedPickup pickup(new Item::Pickup);
-	pickup->amx = amx;
-	pickup->pickupId = pickupId;
+	Item::SharedPickup pickup = Utility::newItem<STREAMER_TYPE_PICKUP>(amx);
 	pickup->modelId = static_cast<int>(params[1]);
 	pickup->type = static_cast<int>(params[2]);
 	pickup->position = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
-	Utility::addToContainer(pickup->worlds, static_cast<int>(params[6]));
+	Utility::setItemFilters(*pickup, params[6], params[7], params[8], params[10]);
 	Utility::ensureAnyWorld(pickup->worlds);
-	Utility::addToContainer(pickup->interiors, static_cast<int>(params[7]));
-	Utility::addToContainer(pickup->players, static_cast<int>(params[8]));
 	Utility::setItemStreamDistance(*pickup, amx_ctof(params[9]));
-	Utility::addToContainer(pickup->areas, static_cast<int>(params[10]));
 	pickup->priority = static_cast<int>(params[11]);
-	core->getGrid()->addPickup(pickup);
-	core->getData()->pickups.insert(std::make_pair(pickupId, pickup));
-	return static_cast<cell>(pickupId);
+	return Utility::registerItem<STREAMER_TYPE_PICKUP>(pickup);
 }
 
 cell AMX_NATIVE_CALL Natives::DestroyDynamicPickup(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedPickup>::iterator p = core->getData()->pickups.find(static_cast<int>(params[1]));
-	if (p != core->getData()->pickups.end())
-	{
-		Utility::destroyPickup(p);
-		return 1;
-	}
-	return 0;
+	return Utility::destroyItem<STREAMER_TYPE_PICKUP>(static_cast<int>(params[1]));
 }
 
 cell AMX_NATIVE_CALL Natives::IsValidDynamicPickup(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedPickup>::iterator p = core->getData()->pickups.find(static_cast<int>(params[1]));
-	if (p != core->getData()->pickups.end())
-	{
-		return 1;
-	}
-	return 0;
+	return Utility::isValidItem<STREAMER_TYPE_PICKUP>(static_cast<int>(params[1]));
 }

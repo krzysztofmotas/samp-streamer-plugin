@@ -19,52 +19,34 @@
 #include "../natives.h"
 #include "../core.h"
 #include "../utility.h"
+#include "../utility/item-lookup.h"
 
 cell AMX_NATIVE_CALL Natives::CreateDynamicCP(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(10);
-	if (core->getData()->getGlobalMaxItems(STREAMER_TYPE_CP) == core->getData()->checkpoints.size())
+	if (!Utility::canCreateItem<STREAMER_TYPE_CP>())
 	{
 		return INVALID_STREAMER_ID;
 	}
-	int checkpointId = Item::Checkpoint::identifier.get();
-	Item::SharedCheckpoint checkpoint(new Item::Checkpoint);
-	checkpoint->amx = amx;
-	checkpoint->checkpointId = checkpointId;
+	Item::SharedCheckpoint checkpoint = Utility::newItem<STREAMER_TYPE_CP>(amx);
 	checkpoint->position = Eigen::Vector3f(amx_ctof(params[1]), amx_ctof(params[2]), amx_ctof(params[3]));
 	checkpoint->size = amx_ctof(params[4]);
-	Utility::addToContainer(checkpoint->worlds, static_cast<int>(params[5]));
-	Utility::addToContainer(checkpoint->interiors, static_cast<int>(params[6]));
-	Utility::addToContainer(checkpoint->players, static_cast<int>(params[7]));
+	Utility::setItemFilters(*checkpoint, params[5], params[6], params[7], params[9]);
 	Utility::setItemStreamDistance(*checkpoint, amx_ctof(params[8]));
-	Utility::addToContainer(checkpoint->areas, static_cast<int>(params[9]));
 	checkpoint->priority = static_cast<int>(params[10]);
-	core->getGrid()->addCheckpoint(checkpoint);
-	core->getData()->checkpoints.insert(std::make_pair(checkpointId, checkpoint));
-	return static_cast<cell>(checkpointId);
+	return Utility::registerItem<STREAMER_TYPE_CP>(checkpoint);
 }
 
 cell AMX_NATIVE_CALL Natives::DestroyDynamicCP(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedCheckpoint>::iterator c = core->getData()->checkpoints.find(static_cast<int>(params[1]));
-	if (c != core->getData()->checkpoints.end())
-	{
-		Utility::destroyCheckpoint(c);
-		return 1;
-	}
-	return 0;
+	return Utility::destroyItem<STREAMER_TYPE_CP>(static_cast<int>(params[1]));
 }
 
 cell AMX_NATIVE_CALL Natives::IsValidDynamicCP(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedCheckpoint>::iterator c = core->getData()->checkpoints.find(static_cast<int>(params[1]));
-	if (c != core->getData()->checkpoints.end())
-	{
-		return 1;
-	}
-	return 0;
+	return Utility::isValidItem<STREAMER_TYPE_CP>(static_cast<int>(params[1]));
 }
 
 cell AMX_NATIVE_CALL Natives::IsPlayerInDynamicCP(AMX *amx, cell *params)

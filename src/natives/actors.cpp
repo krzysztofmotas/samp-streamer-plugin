@@ -19,56 +19,38 @@
 #include "../natives.h"
 #include "../core.h"
 #include "../utility.h"
+#include "../utility/item-lookup.h"
 
 cell AMX_NATIVE_CALL Natives::CreateDynamicActor(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(13);
-	if (core->getData()->getGlobalMaxItems(STREAMER_TYPE_ACTOR) == core->getData()->actors.size())
+	if (!Utility::canCreateItem<STREAMER_TYPE_ACTOR>())
 	{
 		return INVALID_STREAMER_ID;
 	}
-	int actorId = Item::Actor::identifier.get();
-	Item::SharedActor actor(new Item::Actor);
-	actor->amx = amx;
-	actor->actorId = actorId;
+	Item::SharedActor actor = Utility::newItem<STREAMER_TYPE_ACTOR>(amx);
 	actor->modelId = static_cast<int>(params[1]);
 	actor->position = Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4]));
 	actor->rotation = amx_ctof(params[5]);
 	actor->invulnerable = static_cast<int>(params[6]) != 0;
 	actor->health = amx_ctof(params[7]);
-	Utility::addToContainer(actor->worlds, static_cast<int>(params[8]));
+	Utility::setItemFilters(*actor, params[8], params[9], params[10], params[12]);
 	Utility::ensureAnyWorld(actor->worlds);
-	Utility::addToContainer(actor->interiors, static_cast<int>(params[9]));
-	Utility::addToContainer(actor->players, static_cast<int>(params[10]));
 	Utility::setItemStreamDistance(*actor, amx_ctof(params[11]));
-	Utility::addToContainer(actor->areas, static_cast<int>(params[12]));
 	actor->priority = static_cast<int>(params[13]);
-	core->getGrid()->addActor(actor);
-	core->getData()->actors.insert(std::make_pair(actorId, actor));
-	return static_cast<cell>(actorId);
+	return Utility::registerItem<STREAMER_TYPE_ACTOR>(actor);
 }
 
 cell AMX_NATIVE_CALL Natives::DestroyDynamicActor(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[1]));
-	if (a != core->getData()->actors.end())
-	{
-		Utility::destroyActor(a);
-		return 1;
-	}
-	return 0;
+	return Utility::destroyItem<STREAMER_TYPE_ACTOR>(static_cast<int>(params[1]));
 }
 
 cell AMX_NATIVE_CALL Natives::IsValidDynamicActor(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[1]));
-	if (a != core->getData()->actors.end())
-	{
-		return 1;
-	}
-	return 0;
+	return Utility::isValidItem<STREAMER_TYPE_ACTOR>(static_cast<int>(params[1]));
 }
 
 cell AMX_NATIVE_CALL Natives::IsDynamicActorStreamedIn(AMX *amx, cell *params)

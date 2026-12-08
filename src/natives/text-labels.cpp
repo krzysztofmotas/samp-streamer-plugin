@@ -19,66 +19,38 @@
 #include "../natives.h"
 #include "../core.h"
 #include "../utility.h"
+#include "../utility/item-lookup.h"
 
 cell AMX_NATIVE_CALL Natives::CreateDynamic3DTextLabel(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(15);
-	if (core->getData()->getGlobalMaxItems(STREAMER_TYPE_3D_TEXT_LABEL) == core->getData()->textLabels.size())
+	if (!Utility::canCreateItem<STREAMER_TYPE_3D_TEXT_LABEL>())
 	{
 		return INVALID_STREAMER_ID;
 	}
-	int textLabelId = Item::TextLabel::identifier.get();
-	Item::SharedTextLabel textLabel(new Item::TextLabel);
-	textLabel->amx = amx;
-	textLabel->textLabelId = textLabelId;
+	Item::SharedTextLabel textLabel = Utility::newItem<STREAMER_TYPE_3D_TEXT_LABEL>(amx);
 	textLabel->text = Utility::convertNativeStringToString(amx, params[1]);
 	textLabel->color = static_cast<int>(params[2]);
 	textLabel->position = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
 	textLabel->drawDistance = amx_ctof(params[6]);
-	if (static_cast<int>(params[7]) != INVALID_PLAYER_ID || static_cast<int>(params[8]) != INVALID_VEHICLE_ID)
-	{
-		textLabel->attach = std::make_shared<Item::TextLabel::Attach>();
-		textLabel->attach->player = static_cast<int>(params[7]);
-		textLabel->attach->vehicle = static_cast<int>(params[8]);
-		if (textLabel->position.cwiseAbs().maxCoeff() > 50.0f)
-		{
-			textLabel->position.setZero();
-		}
-		core->getStreamer()->attachedTextLabels.insert(textLabel);
-	}
+	Utility::setTextLabelAttachment(textLabel, static_cast<int>(params[7]), static_cast<int>(params[8]));
 	textLabel->testLOS = static_cast<int>(params[9]) != 0;
-	Utility::addToContainer(textLabel->worlds, static_cast<int>(params[10]));
-	Utility::addToContainer(textLabel->interiors, static_cast<int>(params[11]));
-	Utility::addToContainer(textLabel->players, static_cast<int>(params[12]));
+	Utility::setItemFilters(*textLabel, params[10], params[11], params[12], params[14]);
 	Utility::setItemStreamDistance(*textLabel, amx_ctof(params[13]));
-	Utility::addToContainer(textLabel->areas, static_cast<int>(params[14]));
 	textLabel->priority = static_cast<int>(params[15]);
-	core->getGrid()->addTextLabel(textLabel);
-	core->getData()->textLabels.insert(std::make_pair(textLabelId, textLabel));
-	return static_cast<cell>(textLabelId);
+	return Utility::registerItem<STREAMER_TYPE_3D_TEXT_LABEL>(textLabel);
 }
 
 cell AMX_NATIVE_CALL Natives::DestroyDynamic3DTextLabel(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(static_cast<int>(params[1]));
-	if (t != core->getData()->textLabels.end())
-	{
-		Utility::destroyTextLabel(t);
-		return 1;
-	}
-	return 0;
+	return Utility::destroyItem<STREAMER_TYPE_3D_TEXT_LABEL>(static_cast<int>(params[1]));
 }
 
 cell AMX_NATIVE_CALL Natives::IsValidDynamic3DTextLabel(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedTextLabel>::iterator t = core->getData()->textLabels.find(static_cast<int>(params[1]));
-	if (t != core->getData()->textLabels.end())
-	{
-		return 1;
-	}
-	return 0;
+	return Utility::isValidItem<STREAMER_TYPE_3D_TEXT_LABEL>(static_cast<int>(params[1]));
 }
 
 cell AMX_NATIVE_CALL Natives::GetDynamic3DTextLabelText(AMX *amx, cell *params)

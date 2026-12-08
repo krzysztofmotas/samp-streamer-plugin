@@ -159,6 +159,22 @@ namespace Utility
 		return true;
 	}
 
+	inline void convertArraysToItemFilters(AMX *amx, Item::Area &area, const cell *arrays, const cell *sizes)
+	{
+		convertArrayToContainer(amx, arrays[0], sizes[0], area.worlds);
+		convertArrayToContainer(amx, arrays[1], sizes[1], area.interiors);
+		convertArrayToContainer(amx, arrays[2], sizes[2], area.players);
+	}
+
+	template<typename T>
+	inline void convertArraysToItemFilters(AMX *amx, T &item, const cell *arrays, const cell *sizes)
+	{
+		convertArrayToContainer(amx, arrays[0], sizes[0], item.worlds);
+		convertArrayToContainer(amx, arrays[1], sizes[1], item.interiors);
+		convertArrayToContainer(amx, arrays[2], sizes[2], item.players);
+		convertArrayToContainer(amx, arrays[3], sizes[3], item.areas);
+	}
+
 	void convertArrayToPolygon(AMX *amx, cell input, cell size, Polygon2d &polygon);
 	bool convertPolygonToArray(AMX *amx, cell output, cell size, Polygon2d &polygon);
 	std::string convertNativeStringToString(AMX *amx, cell input);

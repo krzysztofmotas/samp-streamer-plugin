@@ -20,54 +20,36 @@
 #include "../core.h"
 #include "../streaming/item-traits.h"
 #include "../utility.h"
+#include "../utility/item-lookup.h"
 
 cell AMX_NATIVE_CALL Natives::CreateDynamicObject(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(14);
-	if (core->getData()->getGlobalMaxItems(STREAMER_TYPE_OBJECT) == core->getData()->objects.size())
+	if (!Utility::canCreateItem<STREAMER_TYPE_OBJECT>())
 	{
 		return INVALID_STREAMER_ID;
 	}
-	int objectId = Item::Object::identifier.get();
-	Item::SharedObject object(new Item::Object);
-	object->amx = amx;
-	object->objectId = objectId;
+	Item::SharedObject object = Utility::newItem<STREAMER_TYPE_OBJECT>(amx);
 	object->modelId = static_cast<int>(params[1]);
 	object->position = Eigen::Vector3f(amx_ctof(params[2]), amx_ctof(params[3]), amx_ctof(params[4]));
 	object->rotation = Eigen::Vector3f(amx_ctof(params[5]), amx_ctof(params[6]), amx_ctof(params[7]));
-	Utility::addToContainer(object->worlds, static_cast<int>(params[8]));
-	Utility::addToContainer(object->interiors, static_cast<int>(params[9]));
-	Utility::addToContainer(object->players, static_cast<int>(params[10]));
+	Utility::setItemFilters(*object, params[8], params[9], params[10], params[13]);
 	Utility::setItemStreamDistance(*object, amx_ctof(params[11]));
 	object->drawDistance = amx_ctof(params[12]);
-	Utility::addToContainer(object->areas, static_cast<int>(params[13]));
 	object->priority = static_cast<int>(params[14]);
-	core->getGrid()->addObject(object);
-	core->getData()->objects.insert(std::make_pair(objectId, object));
-	return static_cast<cell>(objectId);
+	return Utility::registerItem<STREAMER_TYPE_OBJECT>(object);
 }
 
 cell AMX_NATIVE_CALL Natives::DestroyDynamicObject(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
-	{
-		Utility::destroyObject(o);
-		return 1;
-	}
-	return 0;
+	return Utility::destroyItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
 }
 
 cell AMX_NATIVE_CALL Natives::IsValidDynamicObject(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
-	if (o != core->getData()->objects.end())
-	{
-		return 1;
-	}
-	return 0;
+	return Utility::isValidItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[1]));
 }
 
 cell AMX_NATIVE_CALL Natives::GetDynamicObjectPos(AMX *amx, cell *params)

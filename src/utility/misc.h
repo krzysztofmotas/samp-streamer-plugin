@@ -62,6 +62,14 @@ namespace Utility
 	bool setRadiusMultiplier(int type, float value, int playerid);
 
 	void processPendingDestroyedActors();
+	void setTextLabelAttachment(const Item::SharedTextLabel &textLabel, int player, int vehicle);
+	void updateAreaSize(Item::Area &area);
+
+	inline void setAreaRadius(Item::Area &area, float radius)
+	{
+		area.comparableSize = radius * radius;
+		area.size = radius;
+	}
 
 	template<typename T>
 	inline bool almostEquals(T a, T b)
@@ -322,6 +330,22 @@ namespace Utility
 			container.reset();
 		}
 		return false;
+	}
+
+	inline void setItemFilters(Item::Area &area, cell world, cell interior, cell player)
+	{
+		addToContainer(area.worlds, static_cast<int>(world));
+		addToContainer(area.interiors, static_cast<int>(interior));
+		addToContainer(area.players, static_cast<int>(player));
+	}
+
+	template<typename T>
+	inline void setItemFilters(T &item, cell world, cell interior, cell player, cell area)
+	{
+		addToContainer(item.worlds, static_cast<int>(world));
+		addToContainer(item.interiors, static_cast<int>(interior));
+		addToContainer(item.players, static_cast<int>(player));
+		addToContainer(item.areas, static_cast<int>(area));
 	}
 }
 
