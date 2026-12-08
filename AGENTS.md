@@ -19,11 +19,12 @@ Item lookup and lifecycle, `src/utility/item-lookup.h`:
 
 Item fields, `src/utility/misc.h` and `amx.h`:
 - `setItemFilters` (single world, interior, player and area values) and `convertArraysToItemFilters` (the `*Ex` arrays); areas have no area filter, so their overloads take three.
-- `setItemStreamDistance` (keeps static and attach boosted distances), `ensureAnyWorld` (pickups and actors fall back to world -1), `isItemInWorld`.
+- `isItemStatic`/`setItemStatic` for the static stream distance toggle; `setItemStreamDistance` (keeps static and attach boosted distances), `ensureAnyWorld` (pickups and actors fall back to world -1), `isItemInWorld`.
 - Areas: `setAreaRadius`, `updateAreaSize` (rectangle, cuboid, polygon), `isPlanarArea`, `getAreaCentre`.
 - Updates to viewers: `sendObjectPosition`, `sendObjectRotation`, `sendTextLabelText`, `sendInternalActorsPosition`, `sendInternalActorsHealth`, `recreateInternalActors`, `recreatePlayerPickups`, `Streaming::recreateForViewers<Traits>`. Prefer a direct send over recreating the item when the client supports it.
 - Texts per language: `getTextLabelTextForLanguage`, `getMaterialTextForLanguage`, `sendTextLabelText` (all viewers), `sendTextLabelLanguageText` and `sendObjectMaterialLanguageText` (viewers of one language), `sendObjectMaterialText`, `sendPlayerMaterialText` (one `SetPlayerObjectMaterialText` call).
 - Strings to and from Pawn: `convertNativeStringToString`, `convertStringToNativeString`; never call `amx_GetAddr`/`amx_SetString` directly.
+- Per player settings with a global fallback (`get`/`setChunkTickRate`, `MaxVisibleItems`, `RadiusMultiplier` in `misc.cpp`): one `*Setting(Player &, int type)` accessor per setting, returning `nullptr` for types without a per player value; `findPlayerSetting`/`setAllPlayersSetting` do the rest.
 - Native parameters: `readVector2(params, first)`/`readVector3(params, first)` for consecutive float coordinates; `isValidStreamerType(type)` (`common.h`) for any `STREAMER_TYPE_*` range check.
 - `setTextLabelAttachment`, `setObjectPosition`, `extendAttachedObjectStreamDistance`, `restoreObjectStreamDistance`, `createInternalActor`, `findPlayerInternalActor`.
 

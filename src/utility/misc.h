@@ -102,6 +102,31 @@ namespace Utility
 	}
 
 	template<typename T>
+	inline bool isItemStatic(const T &item)
+	{
+		return item.comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF && item.originalComparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF;
+	}
+
+	template<typename T>
+	inline void setItemStatic(T &item, bool enabled)
+	{
+		if (enabled)
+		{
+			if (item.comparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF && item.originalComparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
+			{
+				item.originalComparableStreamDistance = item.comparableStreamDistance;
+				item.comparableStreamDistance = -1.0f;
+			}
+			return;
+		}
+		if (isItemStatic(item))
+		{
+			item.comparableStreamDistance = item.originalComparableStreamDistance;
+			item.originalComparableStreamDistance = -1.0f;
+		}
+	}
+
+	template<typename T>
 	inline void setItemStreamDistance(T &item, float streamDistance)
 	{
 		const float comparableStreamDistance = streamDistance < STREAMER_STATIC_DISTANCE_CUTOFF ? streamDistance : streamDistance * streamDistance;

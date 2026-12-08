@@ -431,11 +431,7 @@ cell AMX_NATIVE_CALL Natives::EditDynamicObject(AMX *amx, cell *params)
 			const Item::SharedObject &o = Utility::findItem<STREAMER_TYPE_OBJECT>(static_cast<int>(params[2]));
 			if (o)
 			{
-				if (o->comparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF && o->originalComparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
-				{
-					o->originalComparableStreamDistance = o->comparableStreamDistance;
-					o->comparableStreamDistance = -1.0f;
-				}
+				Utility::setItemStatic(*o, true);
 				p->position = Eigen::Vector3f(o->position[0], o->position[1], o->position[2]);
 				core->getStreamer()->startManualUpdate(*p, STREAMER_TYPE_OBJECT);
 			}

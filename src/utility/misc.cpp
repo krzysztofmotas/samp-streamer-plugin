@@ -522,210 +522,117 @@ bool Utility::readPlayerStreamPosition(Player &player)
 	return true;
 }
 
-std::size_t Utility::getChunkTickRate(int type, int playerid)
+static std::size_t *chunkTickRateSetting(Player &player, int type)
 {
-	if (playerid >= 0 && playerid < PLAYER_POOL_SIZE)
+	switch (type)
 	{
-		Player *p = Utility::findPlayer(playerid);
-		if (p)
+		case STREAMER_TYPE_OBJECT:
+		case STREAMER_TYPE_MAP_ICON:
+		case STREAMER_TYPE_3D_TEXT_LABEL:
 		{
-			switch (type)
-			{
-				case STREAMER_TYPE_OBJECT:
-				{
-					return p->chunkTickRate[STREAMER_TYPE_OBJECT];
-				}
-				case STREAMER_TYPE_MAP_ICON:
-				{
-					return p->chunkTickRate[STREAMER_TYPE_MAP_ICON];
-				}
-				case STREAMER_TYPE_3D_TEXT_LABEL:
-				{
-					return p->chunkTickRate[STREAMER_TYPE_3D_TEXT_LABEL];
-				}
-			}
+			return &player.chunkTickRate[type];
 		}
 	}
-	return core->getData()->getGlobalChunkTickRate(type);
+	return nullptr;
+}
+
+static std::size_t *maxVisibleItemsSetting(Player &player, int type)
+{
+	switch (type)
+	{
+		case STREAMER_TYPE_OBJECT:
+		{
+			return &player.maxVisibleObjects;
+		}
+		case STREAMER_TYPE_PICKUP:
+		{
+			return &player.maxVisiblePickups;
+		}
+		case STREAMER_TYPE_MAP_ICON:
+		{
+			return &player.maxVisibleMapIcons;
+		}
+		case STREAMER_TYPE_3D_TEXT_LABEL:
+		{
+			return &player.maxVisibleTextLabels;
+		}
+	}
+	return nullptr;
+}
+
+static float *radiusMultiplierSetting(Player &player, int type)
+{
+	return isValidStreamerType(type) ? &player.radiusMultipliers[type] : nullptr;
+}
+
+template<typename T>
+static T *findPlayerSetting(int playerid, int type, T *(*setting)(Player &, int))
+{
+	Player *p = Utility::findPlayer(playerid);
+	return p ? setting(*p, type) : nullptr;
+}
+
+template<typename T>
+static void setAllPlayersSetting(int type, T value, T *(*setting)(Player &, int))
+{
+	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
+	{
+		T *field = setting(p->second, type);
+		if (field)
+		{
+			*field = value;
+		}
+	}
+}
+
+std::size_t Utility::getChunkTickRate(int type, int playerid)
+{
+	std::size_t *value = findPlayerSetting(playerid, type, chunkTickRateSetting);
+	return value ? *value : core->getData()->getGlobalChunkTickRate(type);
 }
 
 bool Utility::setChunkTickRate(int type, std::size_t value, int playerid)
 {
-	if (playerid >= 0 && playerid < PLAYER_POOL_SIZE)
+	if (std::size_t *field = findPlayerSetting(playerid, type, chunkTickRateSetting))
 	{
-		Player *p = Utility::findPlayer(playerid);
-		if (p)
-		{
-			switch (type)
-			{
-				case STREAMER_TYPE_OBJECT:
-				{
-					p->chunkTickRate[STREAMER_TYPE_OBJECT] = value;
-					return true;
-				}
-				case STREAMER_TYPE_MAP_ICON:
-				{
-					p->chunkTickRate[STREAMER_TYPE_MAP_ICON] = value;
-					return true;
-				}
-				case STREAMER_TYPE_3D_TEXT_LABEL:
-				{
-					p->chunkTickRate[STREAMER_TYPE_3D_TEXT_LABEL] = value;
-					return true;
-				}
-			}
-		}
+		*field = value;
+		return true;
 	}
-	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-	{
-		switch (type)
-		{
-			case STREAMER_TYPE_OBJECT:
-			{
-				p->second.chunkTickRate[STREAMER_TYPE_OBJECT] = value;
-				break;
-			}
-			case STREAMER_TYPE_MAP_ICON:
-			{
-				p->second.chunkTickRate[STREAMER_TYPE_MAP_ICON] = value;
-				break;
-			}
-			case STREAMER_TYPE_3D_TEXT_LABEL:
-			{
-				p->second.chunkTickRate[STREAMER_TYPE_3D_TEXT_LABEL] = value;
-				break;
-			}
-		}
-	}
+	setAllPlayersSetting(type, value, chunkTickRateSetting);
 	return core->getData()->setGlobalChunkTickRate(type, value);
 }
 
 std::size_t Utility::getMaxVisibleItems(int type, int playerid)
 {
-	if (playerid >= 0 && playerid < PLAYER_POOL_SIZE)
-	{
-		Player *p = Utility::findPlayer(playerid);
-		if (p)
-		{
-			switch (type)
-			{
-				case STREAMER_TYPE_OBJECT:
-				{
-					return p->maxVisibleObjects;
-				}
-				case STREAMER_TYPE_PICKUP:
-				{
-					return p->maxVisiblePickups;
-				}
-				case STREAMER_TYPE_MAP_ICON:
-				{
-					return p->maxVisibleMapIcons;
-				}
-				case STREAMER_TYPE_3D_TEXT_LABEL:
-				{
-					return p->maxVisibleTextLabels;
-				}
-			}
-		}
-	}
-	return core->getData()->getGlobalMaxVisibleItems(type);
+	std::size_t *value = findPlayerSetting(playerid, type, maxVisibleItemsSetting);
+	return value ? *value : core->getData()->getGlobalMaxVisibleItems(type);
 }
 
 bool Utility::setMaxVisibleItems(int type, std::size_t value, int playerid)
 {
-	if (playerid >= 0 && playerid < PLAYER_POOL_SIZE)
+	if (std::size_t *field = findPlayerSetting(playerid, type, maxVisibleItemsSetting))
 	{
-		Player *p = Utility::findPlayer(playerid);
-		if (p)
-		{
-			switch (type)
-			{
-				case STREAMER_TYPE_OBJECT:
-				{
-					p->maxVisibleObjects = value;
-					return true;
-				}
-				case STREAMER_TYPE_PICKUP:
-				{
-					p->maxVisiblePickups = value;
-					return true;
-				}
-				case STREAMER_TYPE_MAP_ICON:
-				{
-					p->maxVisibleMapIcons = value;
-					return true;
-				}
-				case STREAMER_TYPE_3D_TEXT_LABEL:
-				{
-					p->maxVisibleTextLabels = value;
-					return true;
-				}
-			}
-		}
+		*field = value;
+		return true;
 	}
-	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-	{
-		switch (type)
-		{
-			case STREAMER_TYPE_OBJECT:
-			{
-				p->second.maxVisibleObjects = value;
-				break;
-			}
-			case STREAMER_TYPE_PICKUP:
-			{
-				p->second.maxVisiblePickups = value;
-				break;
-			}
-			case STREAMER_TYPE_MAP_ICON:
-			{
-				p->second.maxVisibleMapIcons = value;
-				break;
-			}
-			case STREAMER_TYPE_3D_TEXT_LABEL:
-			{
-				p->second.maxVisibleTextLabels = value;
-				break;
-			}
-		}
-	}
+	setAllPlayersSetting(type, value, maxVisibleItemsSetting);
 	return core->getData()->setGlobalMaxVisibleItems(type, value);
 }
 
 float Utility::getRadiusMultiplier(int type, int playerid)
 {
-	if (isValidStreamerType(type))
-	{
-		if (playerid >= 0 && playerid < PLAYER_POOL_SIZE)
-		{
-			Player *p = Utility::findPlayer(playerid);
-			if (p)
-			{
-				return p->radiusMultipliers[type];
-			}
-		}
-	}
-	return core->getData()->getGlobalRadiusMultiplier(type);
+	float *value = findPlayerSetting(playerid, type, radiusMultiplierSetting);
+	return value ? *value : core->getData()->getGlobalRadiusMultiplier(type);
 }
 
 bool Utility::setRadiusMultiplier(int type, float value, int playerid)
 {
-	if (isValidStreamerType(type))
+	if (float *field = findPlayerSetting(playerid, type, radiusMultiplierSetting))
 	{
-		if (playerid >= 0 && playerid < PLAYER_POOL_SIZE)
-		{
-			Player *p = Utility::findPlayer(playerid);
-			if (p)
-			{
-				p->radiusMultipliers[type] = value;
-				return true;
-			}
-		}
-		for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-		{
-			p->second.radiusMultipliers[type] = value;
-		}
+		*field = value;
+		return true;
 	}
+	setAllPlayersSetting(type, value, radiusMultiplierSetting);
 	return core->getData()->setGlobalRadiusMultiplier(type, value);
 }
 

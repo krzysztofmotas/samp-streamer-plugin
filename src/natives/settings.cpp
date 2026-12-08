@@ -117,19 +117,19 @@ cell AMX_NATIVE_CALL Natives::Streamer_IsToggleChunkStream(AMX *amx, cell *param
 cell AMX_NATIVE_CALL Natives::Streamer_GetChunkTickRate(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
-	return static_cast<cell>(Utility::getChunkTickRate(static_cast<std::size_t>(params[1]), static_cast<std::size_t>(params[2])));
+	return static_cast<cell>(Utility::getChunkTickRate(static_cast<int>(params[1]), static_cast<int>(params[2])));
 }
 
 cell AMX_NATIVE_CALL Natives::Streamer_SetChunkTickRate(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(3);
-	return static_cast<cell>(Utility::setChunkTickRate(static_cast<int>(params[1]), static_cast<std::size_t>(params[2]), static_cast<std::size_t>(params[3])) != 0);
+	return static_cast<cell>(Utility::setChunkTickRate(static_cast<int>(params[1]), static_cast<std::size_t>(params[2]), static_cast<int>(params[3])) != 0);
 }
 
 cell AMX_NATIVE_CALL Natives::Streamer_GetChunkSize(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	return static_cast<cell>(core->getItemStreamer()->getChunkSize(static_cast<std::size_t>(params[1])));
+	return static_cast<cell>(core->getItemStreamer()->getChunkSize(static_cast<int>(params[1])));
 }
 
 cell AMX_NATIVE_CALL Natives::Streamer_SetChunkSize(AMX *amx, cell *params)
@@ -156,7 +156,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_SetMaterialChunkSize(AMX *amx, cell *para
 cell AMX_NATIVE_CALL Natives::Streamer_GetMaxItems(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
-	return static_cast<cell>(core->getData()->getGlobalMaxItems(static_cast<std::size_t>(params[1])));
+	return static_cast<cell>(core->getData()->getGlobalMaxItems(static_cast<int>(params[1])));
 }
 
 cell AMX_NATIVE_CALL Natives::Streamer_SetMaxItems(AMX *amx, cell *params)
@@ -168,7 +168,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_SetMaxItems(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::Streamer_GetVisibleItems(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(2);
-	return static_cast<cell>(Utility::getMaxVisibleItems(static_cast<std::size_t>(params[1]), static_cast<int>(params[2])));
+	return static_cast<cell>(Utility::getMaxVisibleItems(static_cast<int>(params[1]), static_cast<int>(params[2])));
 }
 
 cell AMX_NATIVE_CALL Natives::Streamer_SetVisibleItems(AMX *amx, cell *params)
@@ -180,7 +180,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_SetVisibleItems(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::Streamer_GetRadiusMultiplier(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(3);
-	float radiusMultiplier = Utility::getRadiusMultiplier(static_cast<std::size_t>(params[1]), static_cast<int>(params[3]));
+	float radiusMultiplier = Utility::getRadiusMultiplier(static_cast<int>(params[1]), static_cast<int>(params[3]));
 	Utility::storeFloatInNative(amx, params[2], radiusMultiplier);
 	return 1;
 }
@@ -242,22 +242,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_ToggleItemStatic(AMX *amx, cell *params)
 	cell result = 0;
 	const Utility::ItemLookup lookup = Utility::withStreamedItem(static_cast<int>(params[1]), static_cast<int>(params[2]), [&](auto &item)
 	{
-		if (static_cast<int>(params[3]))
-		{
-			if (item->comparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF && item->originalComparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
-			{
-				item->originalComparableStreamDistance = item->comparableStreamDistance;
-				item->comparableStreamDistance = -1.0f;
-			}
-		}
-		else
-		{
-			if (item->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF && item->originalComparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF)
-			{
-				item->comparableStreamDistance = item->originalComparableStreamDistance;
-				item->originalComparableStreamDistance = -1.0f;
-			}
-		}
+		Utility::setItemStatic(*item, static_cast<int>(params[3]) != 0);
 		result = 1;
 	});
 	return Utility::finishItemLookup(lookup, "Streamer_ToggleItemStatic", result);
@@ -269,7 +254,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_IsToggleItemStatic(AMX *amx, cell *params
 	cell result = 0;
 	const Utility::ItemLookup lookup = Utility::withStreamedItem(static_cast<int>(params[1]), static_cast<int>(params[2]), [&](auto &item)
 	{
-		result = static_cast<cell>(item->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF && item->originalComparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF);
+		result = static_cast<cell>(Utility::isItemStatic(*item));
 	});
 	return Utility::finishItemLookup(lookup, "Streamer_IsToggleItemStatic", result);
 }
@@ -338,17 +323,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_AmxUnloadDestroyItems(AMX *amx, cell *par
 	CHECK_PARAMS(1);
 	if (static_cast<int>(params[1]) != 0)
 	{
-		if (core->getData()->amxUnloadDestroyItems.find(amx) != core->getData()->amxUnloadDestroyItems.end())
-		{
-			return 0;
-		}
-		core->getData()->amxUnloadDestroyItems.insert(amx);
-		return 1;
+		return static_cast<cell>(core->getData()->amxUnloadDestroyItems.insert(amx).second);
 	}
-	if (core->getData()->amxUnloadDestroyItems.find(amx) == core->getData()->amxUnloadDestroyItems.end())
-	{
-		return 0;
-	}
-	core->getData()->amxUnloadDestroyItems.erase(amx);
-	return 1;
+	return static_cast<cell>(core->getData()->amxUnloadDestroyItems.erase(amx) != 0);
 }
