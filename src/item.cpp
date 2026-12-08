@@ -33,7 +33,10 @@ Item::Area::Area() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0)
 	boundsMax.fill(-std::numeric_limits<float>::infinity());
 	boundsMin.fill(std::numeric_limits<float>::infinity());
 }
-Item::Area::Attach::Attach() : references(0), sourceKnown(false) {}
+Item::Area::Attach::Attach() : references(0), sourceKnown(false)
+{
+	positionOffset.setZero();
+}
 Item::Checkpoint::Checkpoint() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0) {}
 Item::MapIcon::MapIcon() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0) {}
 Item::Object::Object() : cellIndex(Streaming::INVALID_CELL_INDEX), references(0), unreliableUpdates(false) {}
