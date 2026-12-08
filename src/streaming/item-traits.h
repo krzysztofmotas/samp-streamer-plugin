@@ -190,7 +190,11 @@ namespace Streaming
 		static inline Eigen::Vector2f gridPosition(const ItemType &item) { return getStaticItemGridPosition(item); }
 		static inline void onRemovedFromGrid(const SharedItem &) {}
 		static inline bool hasDynamicPosition(const ItemType &) { return false; }
-		static inline const std::unordered_set<int> &worlds(const ItemType &item) { return item.worlds; }
+		static inline const std::unordered_set<int> &worlds(const ItemType &item)
+		{
+			static const std::unordered_set<int> anyWorld;
+			return item.worlds.find(-1) != item.worlds.end() ? anyWorld : item.worlds;
+		}
 		static inline float distance(const Eigen::Vector3f &position, const ItemType &item) { return getStaticItemDistance(position, item); }
 		static inline StreamedIds &streamedIds(Player &player) { return player.streamedPickupIds; }
 		static inline std::unordered_map<int, int> &internalItems(Player &player) { return player.internalPickups; }
