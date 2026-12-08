@@ -747,7 +747,12 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetItemInternalID(AMX *amx, cell *params)
 		case STREAMER_TYPE_ACTOR:
 		{
 			int actorId = static_cast<int>(params[3]);
-			Item::SharedActor a = core->getData()->actors[actorId];
+			std::unordered_map<int, Item::SharedActor>::iterator actor = core->getData()->actors.find(actorId);
+			if (actor == core->getData()->actors.end())
+			{
+				return INVALID_ACTOR_ID;
+			}
+			const Item::SharedActor &a = actor->second;
 			for (std::unordered_set<int>::const_iterator w = a->worlds.begin(); w != a->worlds.end(); ++w)
 			{
 				std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(actorId, *w));
@@ -940,7 +945,12 @@ cell AMX_NATIVE_CALL Natives::Streamer_IsItemVisible(AMX *amx, cell *params)
 		case STREAMER_TYPE_ACTOR:
 		{
 			int actorId = static_cast<int>(params[3]);
-			Item::SharedActor a = core->getData()->actors[actorId];
+			std::unordered_map<int, Item::SharedActor>::iterator actor = core->getData()->actors.find(actorId);
+			if (actor == core->getData()->actors.end())
+			{
+				return 0;
+			}
+			const Item::SharedActor &a = actor->second;
 			for (std::unordered_set<int>::const_iterator w = a->worlds.begin(); w != a->worlds.end(); ++w)
 			{
 				std::unordered_map<std::pair<int, int>, int, pair_hash>::iterator i = core->getData()->internalActors.find(std::make_pair(actorId, *w));
@@ -1007,6 +1017,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_IsItemVisible(AMX *amx, cell *params)
 				{
 					return 1;
 				}
+				return 0;
 			}
 			case STREAMER_TYPE_AREA:
 			{
@@ -1132,6 +1143,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_DestroyAllVisibleItems(AMX *amx, cell *pa
 					if (serverWide || (m != core->getData()->mapIcons.end() && m->second->amx == amx))
 					{
 						ompgdk::RemovePlayerMapIcon(p->first, i->second);
+						p->second.mapIconIdentifier.remove(i->second, p->second.internalMapIcons.size());
 						i = p->second.eraseInternalMapIcon(i);
 					}
 					else
@@ -1248,8 +1260,8 @@ cell AMX_NATIVE_CALL Natives::Streamer_CountVisibleItems(AMX *amx, cell *params)
 					{
 						return 1;
 					}
-					return 0;
 				}
+				return 0;
 			}
 			case STREAMER_TYPE_RACE_CP:
 			{

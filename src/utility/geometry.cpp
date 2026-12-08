@@ -23,7 +23,7 @@ using namespace Utility;
 
 bool Utility::doesLineSegmentIntersectArea(const Eigen::Vector3f &lineSegmentStart, const Eigen::Vector3f &lineSegmentEnd, const Item::SharedArea &area)
 {
-	const Eigen::Vector2f &height = area->height;
+	const Eigen::Vector2f &height = area->attach ? area->attach->height : area->height;
 	const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &position = area->attach ? area->attach->position : area->position;
 	switch (area->type)
 	{
