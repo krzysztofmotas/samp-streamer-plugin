@@ -25,432 +25,136 @@ using namespace Manipulation;
 template<typename T>
 static void ensureItemAnyWorld(std::unordered_map<int, T> &items, int id, int data)
 {
-	if (data != WorldId)
+	if constexpr (std::is_same<T, Item::SharedPickup>::value || std::is_same<T, Item::SharedActor>::value)
 	{
-		return;
+		if (data != WorldId)
+		{
+			return;
+		}
+		typename std::unordered_map<int, T>::iterator i = items.find(id);
+		if (i != items.end())
+		{
+			Utility::ensureAnyWorld(i->second->worlds);
+		}
 	}
-	typename std::unordered_map<int, T>::iterator i = items.find(id);
-	if (i != items.end())
+}
+
+template<typename F>
+static int withItems(int type, int data, int &error, F &&callback)
+{
+	switch (type)
 	{
-		Utility::ensureAnyWorld(i->second->worlds);
+		case STREAMER_TYPE_OBJECT:
+		{
+			return callback(core->getData()->objects);
+		}
+		case STREAMER_TYPE_PICKUP:
+		{
+			return callback(core->getData()->pickups);
+		}
+		case STREAMER_TYPE_CP:
+		{
+			return callback(core->getData()->checkpoints);
+		}
+		case STREAMER_TYPE_RACE_CP:
+		{
+			return callback(core->getData()->raceCheckpoints);
+		}
+		case STREAMER_TYPE_MAP_ICON:
+		{
+			return callback(core->getData()->mapIcons);
+		}
+		case STREAMER_TYPE_3D_TEXT_LABEL:
+		{
+			return callback(core->getData()->textLabels);
+		}
+		case STREAMER_TYPE_AREA:
+		{
+			if (data == AreaId)
+			{
+				error = InvalidData;
+				return 0;
+			}
+			return callback(core->getData()->areas);
+		}
+		case STREAMER_TYPE_ACTOR:
+		{
+			return callback(core->getData()->actors);
+		}
 	}
+	error = InvalidType;
+	return 0;
+}
+
+static int finishArrayData(const char *native, int error, int result)
+{
+	if (error < 0)
+	{
+		return result;
+	}
+	return reportError(native, error);
 }
 
 int Manipulation::getArrayData(AMX *amx, cell *params)
 {
-	int error = -1, result = 0;
-	switch (static_cast<int>(params[1]))
+	int error = -1;
+	const int result = withItems(static_cast<int>(params[1]), static_cast<int>(params[3]), error, [&](auto &items)
 	{
-		case STREAMER_TYPE_OBJECT:
-		{
-			result = getArrayDataForItem(core->getData()->objects, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
-			break;
-		}
-		case STREAMER_TYPE_PICKUP:
-		{
-			result = getArrayDataForItem(core->getData()->pickups, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
-			break;
-		}
-		case STREAMER_TYPE_CP:
-		{
-			result = getArrayDataForItem(core->getData()->checkpoints, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
-			break;
-		}
-		case STREAMER_TYPE_RACE_CP:
-		{
-			result = getArrayDataForItem(core->getData()->raceCheckpoints, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
-			break;
-		}
-		case STREAMER_TYPE_MAP_ICON:
-		{
-			result = getArrayDataForItem(core->getData()->mapIcons, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
-			break;
-		}
-		case STREAMER_TYPE_3D_TEXT_LABEL:
-		{
-			result = getArrayDataForItem(core->getData()->textLabels, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
-			break;
-		}
-		case STREAMER_TYPE_AREA:
-		{
-			switch (static_cast<int>(params[3]))
-			{
-				case AreaId:
-				{
-					error = InvalidData;
-					break;
-				}
-				default:
-				{
-					result = getArrayDataForItem(core->getData()->areas, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
-					break;
-				}
-			}
-			break;
-		}
-		case STREAMER_TYPE_ACTOR:
-		{
-			result = getArrayDataForItem(core->getData()->actors, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
-			break;
-		}
-	}
-	if (error < 0)
-	{
-		return result;
-	}
-	return reportError("Streamer_GetArrayData", error);
+		return getArrayDataForItem(items, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
+	});
+	return finishArrayData("Streamer_GetArrayData", error, result);
 }
 
 int Manipulation::setArrayData(AMX *amx, cell *params)
 {
-	int error = -1, result = 0;
-	switch (static_cast<int>(params[1]))
+	int error = -1;
+	const int result = withItems(static_cast<int>(params[1]), static_cast<int>(params[3]), error, [&](auto &items)
 	{
-		case STREAMER_TYPE_OBJECT:
-		{
-			result = setArrayDataForItem(core->getData()->objects, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
-			break;
-		}
-		case STREAMER_TYPE_PICKUP:
-		{
-			result = setArrayDataForItem(core->getData()->pickups, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
-			ensureItemAnyWorld(core->getData()->pickups, static_cast<int>(params[2]), static_cast<int>(params[3]));
-			break;
-		}
-		case STREAMER_TYPE_CP:
-		{
-			result = setArrayDataForItem(core->getData()->checkpoints, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
-			break;
-		}
-		case STREAMER_TYPE_RACE_CP:
-		{
-			result = setArrayDataForItem(core->getData()->raceCheckpoints, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
-			break;
-		}
-		case STREAMER_TYPE_MAP_ICON:
-		{
-			result = setArrayDataForItem(core->getData()->mapIcons, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
-			break;
-		}
-		case STREAMER_TYPE_3D_TEXT_LABEL:
-		{
-			result = setArrayDataForItem(core->getData()->textLabels, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
-			break;
-		}
-		case STREAMER_TYPE_AREA:
-		{
-			switch (static_cast<int>(params[3]))
-			{
-				case AreaId:
-				{
-					error = InvalidData;
-					break;
-				}
-				default:
-				{
-					result = setArrayDataForItem(core->getData()->areas, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
-					break;
-				}
-			}
-			break;
-		}
-		case STREAMER_TYPE_ACTOR:
-		{
-			result = setArrayDataForItem(core->getData()->actors, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
-			ensureItemAnyWorld(core->getData()->actors, static_cast<int>(params[2]), static_cast<int>(params[3]));
-			break;
-		}
-		default:
-		{
-			error = InvalidType;
-			break;
-		}
-	}
-	if (error < 0)
-	{
-		return result;
-	}
-	return reportError("Streamer_SetArrayData", error);
+		const int set = setArrayDataForItem(items, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
+		ensureItemAnyWorld(items, static_cast<int>(params[2]), static_cast<int>(params[3]));
+		return set;
+	});
+	return finishArrayData("Streamer_SetArrayData", error, result);
 }
 
 int Manipulation::isInArrayData(AMX *amx, cell *params)
 {
-	int error = -1, result = 0;
-	switch (static_cast<int>(params[1]))
+	int error = -1;
+	const int result = withItems(static_cast<int>(params[1]), static_cast<int>(params[3]), error, [&](auto &items)
 	{
-		case STREAMER_TYPE_OBJECT:
-		{
-			result = isInArrayDataForItem(core->getData()->objects, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-			break;
-		}
-		case STREAMER_TYPE_PICKUP:
-		{
-			result = isInArrayDataForItem(core->getData()->pickups, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-			break;
-		}
-		case STREAMER_TYPE_CP:
-		{
-			result = isInArrayDataForItem(core->getData()->checkpoints, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-			break;
-		}
-		case STREAMER_TYPE_RACE_CP:
-		{
-			result = isInArrayDataForItem(core->getData()->raceCheckpoints, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-			break;
-		}
-		case STREAMER_TYPE_MAP_ICON:
-		{
-			result = isInArrayDataForItem(core->getData()->mapIcons, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-			break;
-		}
-		case STREAMER_TYPE_3D_TEXT_LABEL:
-		{
-			result = isInArrayDataForItem(core->getData()->textLabels, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-			break;
-		}
-		case STREAMER_TYPE_AREA:
-		{
-			switch (static_cast<int>(params[3]))
-			{
-				case AreaId:
-				{
-					error = InvalidData;
-					break;
-				}
-				default:
-				{
-					result = isInArrayDataForItem(core->getData()->areas, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-					break;
-				}
-			}
-			break;
-		}
-		case STREAMER_TYPE_ACTOR:
-		{
-			result = isInArrayDataForItem(core->getData()->actors, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-			break;
-		}
-		default:
-		{
-			error = InvalidType;
-			break;
-		}
-	}
-	if (error < 0)
-	{
-		return result;
-	}
-	return reportError("Streamer_IsInArrayData", error);
+		return isInArrayDataForItem(items, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
+	});
+	return finishArrayData("Streamer_IsInArrayData", error, result);
 }
 
 int Manipulation::appendArrayData(AMX *amx, cell *params)
 {
-	int error = -1, result = 0;
-	switch (static_cast<int>(params[1]))
+	int error = -1;
+	const int result = withItems(static_cast<int>(params[1]), static_cast<int>(params[3]), error, [&](auto &items)
 	{
-		case STREAMER_TYPE_OBJECT:
-		{
-			result = appendArrayDataForItem(core->getData()->objects, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-			break;
-		}
-		case STREAMER_TYPE_PICKUP:
-		{
-			result = appendArrayDataForItem(core->getData()->pickups, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-			break;
-		}
-		case STREAMER_TYPE_CP:
-		{
-			result = appendArrayDataForItem(core->getData()->checkpoints, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-			break;
-		}
-		case STREAMER_TYPE_RACE_CP:
-		{
-			result = appendArrayDataForItem(core->getData()->raceCheckpoints, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-			break;
-		}
-		case STREAMER_TYPE_MAP_ICON:
-		{
-			result = appendArrayDataForItem(core->getData()->mapIcons, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-			break;
-		}
-		case STREAMER_TYPE_3D_TEXT_LABEL:
-		{
-			result = appendArrayDataForItem(core->getData()->textLabels, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-			break;
-		}
-		case STREAMER_TYPE_AREA:
-		{
-			switch (static_cast<int>(params[3]))
-			{
-				case AreaId:
-				{
-					error = InvalidData;
-					break;
-				}
-				default:
-				{
-					result = appendArrayDataForItem(core->getData()->areas, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-					break;
-				}
-			}
-			break;
-		}
-		case STREAMER_TYPE_ACTOR:
-		{
-			result = appendArrayDataForItem(core->getData()->actors, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-			break;
-		}
-		default:
-		{
-			error = InvalidType;
-			break;
-		}
-	}
-	if (error < 0)
-	{
-		return result;
-	}
-	return reportError("Streamer_AppendArrayData", error);
+		return appendArrayDataForItem(items, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
+	});
+	return finishArrayData("Streamer_AppendArrayData", error, result);
 }
 
 int Manipulation::removeArrayData(AMX *amx, cell *params)
 {
-	int error = -1, result = 0;
-	switch (static_cast<int>(params[1]))
+	int error = -1;
+	const int result = withItems(static_cast<int>(params[1]), static_cast<int>(params[3]), error, [&](auto &items)
 	{
-		case STREAMER_TYPE_OBJECT:
-		{
-			result = removeArrayDataForItem(core->getData()->objects, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-			break;
-		}
-		case STREAMER_TYPE_PICKUP:
-		{
-			result = removeArrayDataForItem(core->getData()->pickups, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-			ensureItemAnyWorld(core->getData()->pickups, static_cast<int>(params[2]), static_cast<int>(params[3]));
-			break;
-		}
-		case STREAMER_TYPE_CP:
-		{
-			result = removeArrayDataForItem(core->getData()->checkpoints, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-			break;
-		}
-		case STREAMER_TYPE_RACE_CP:
-		{
-			result = removeArrayDataForItem(core->getData()->raceCheckpoints, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-			break;
-		}
-		case STREAMER_TYPE_MAP_ICON:
-		{
-			result = removeArrayDataForItem(core->getData()->mapIcons, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-			break;
-		}
-		case STREAMER_TYPE_3D_TEXT_LABEL:
-		{
-			result = removeArrayDataForItem(core->getData()->textLabels, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-			break;
-		}
-		case STREAMER_TYPE_AREA:
-		{
-			switch (static_cast<int>(params[3]))
-			{
-				case AreaId:
-				{
-					error = InvalidData;
-					break;
-				}
-				default:
-				{
-					result = removeArrayDataForItem(core->getData()->areas, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-					break;
-				}
-			}
-			break;
-		}
-		case STREAMER_TYPE_ACTOR:
-		{
-			result = removeArrayDataForItem(core->getData()->actors, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
-			ensureItemAnyWorld(core->getData()->actors, static_cast<int>(params[2]), static_cast<int>(params[3]));
-			break;
-		}
-		default:
-		{
-			error = InvalidType;
-			break;
-		}
-	}
-	if (error < 0)
-	{
-		return result;
-	}
-	return reportError("Streamer_RemoveArrayData", error);
+		const int removed = removeArrayDataForItem(items, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
+		ensureItemAnyWorld(items, static_cast<int>(params[2]), static_cast<int>(params[3]));
+		return removed;
+	});
+	return finishArrayData("Streamer_RemoveArrayData", error, result);
 }
 
 int Manipulation::getArrayDataLength(AMX *amx, cell *params)
 {
-	int error = -1, result = -1;
-	switch (static_cast<int>(params[1]))
+	int error = -1;
+	const int result = withItems(static_cast<int>(params[1]), static_cast<int>(params[3]), error, [&](auto &items)
 	{
-		case STREAMER_TYPE_OBJECT:
-		{
-			result = getArrayDataLengthForItem(core->getData()->objects, static_cast<int>(params[2]), static_cast<int>(params[3]), error);
-			break;
-		}
-		case STREAMER_TYPE_PICKUP:
-		{
-			result = getArrayDataLengthForItem(core->getData()->pickups, static_cast<int>(params[2]), static_cast<int>(params[3]), error);
-			break;
-		}
-		case STREAMER_TYPE_CP:
-		{
-			result = getArrayDataLengthForItem(core->getData()->checkpoints, static_cast<int>(params[2]), static_cast<int>(params[3]), error);
-			break;
-		}
-		case STREAMER_TYPE_RACE_CP:
-		{
-			result = getArrayDataLengthForItem(core->getData()->raceCheckpoints, static_cast<int>(params[2]), static_cast<int>(params[3]), error);
-			break;
-		}
-		case STREAMER_TYPE_MAP_ICON:
-		{
-			result = getArrayDataLengthForItem(core->getData()->mapIcons, static_cast<int>(params[2]), static_cast<int>(params[3]), error);
-			break;
-		}
-		case STREAMER_TYPE_3D_TEXT_LABEL:
-		{
-			result = getArrayDataLengthForItem(core->getData()->textLabels, static_cast<int>(params[2]), static_cast<int>(params[3]), error);
-			break;
-		}
-		case STREAMER_TYPE_AREA:
-		{
-			switch (static_cast<int>(params[3]))
-			{
-				case AreaId:
-				{
-					error = InvalidData;
-					break;
-				}
-				default:
-				{
-					result = getArrayDataLengthForItem(core->getData()->areas, static_cast<int>(params[2]), static_cast<int>(params[3]), error);
-					break;
-				}
-			}
-			break;
-		}
-		case STREAMER_TYPE_ACTOR:
-		{
-			result = getArrayDataLengthForItem(core->getData()->actors, static_cast<int>(params[2]), static_cast<int>(params[3]), error);
-			break;
-		}
-		default:
-		{
-			error = InvalidType;
-			break;
-		}
-	}
-	if (error < 0)
-	{
-		return result;
-	}
-	return reportError("Streamer_GetArrayDataLength", error);
+		return getArrayDataLengthForItem(items, static_cast<int>(params[2]), static_cast<int>(params[3]), error);
+	});
+	return finishArrayData("Streamer_GetArrayDataLength", error, result);
 }

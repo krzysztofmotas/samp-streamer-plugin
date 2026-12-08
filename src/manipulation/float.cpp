@@ -23,9 +23,71 @@
 
 using namespace Manipulation;
 
+template<typename T>
+static bool getCommonFloatData(const T &item, int data, float &value)
+{
+	switch (data)
+	{
+		case StreamDistance:
+		{
+			value = item->streamDistance;
+			return true;
+		}
+		case X:
+		{
+			value = item->position[0];
+			return true;
+		}
+		case Y:
+		{
+			value = item->position[1];
+			return true;
+		}
+		case Z:
+		{
+			value = item->position[2];
+			return true;
+		}
+	}
+	return false;
+}
+
+template<typename T>
+static bool setCommonFloatData(const T &item, int data, float value, bool &reassign, bool &moved)
+{
+	switch (data)
+	{
+		case StreamDistance:
+		{
+			Utility::setItemStreamDistance(*item, value);
+			reassign = true;
+			return true;
+		}
+		case X:
+		case Y:
+		{
+			item->position[data == X ? 0 : 1] = value;
+			if (item->cell)
+			{
+				reassign = true;
+			}
+			moved = true;
+			return true;
+		}
+		case Z:
+		{
+			item->position[2] = value;
+			moved = true;
+			return true;
+		}
+	}
+	return false;
+}
+
 int Manipulation::getFloatData(AMX *amx, cell *params)
 {
 	int error = -1;
+	float value = 0.0f;
 	switch (static_cast<int>(params[1]))
 	{
 		case STREAMER_TYPE_OBJECT:
@@ -199,28 +261,13 @@ int Manipulation::getFloatData(AMX *amx, cell *params)
 						Utility::storeFloatInNative(amx, params[4], o->second->rotation[2]);
 						return 1;
 					}
-					case StreamDistance:
-					{
-						Utility::storeFloatInNative(amx, params[4], o->second->streamDistance);
-						return 1;
-					}
-					case X:
-					{
-						Utility::storeFloatInNative(amx, params[4], o->second->position[0]);
-						return 1;
-					}
-					case Y:
-					{
-						Utility::storeFloatInNative(amx, params[4], o->second->position[1]);
-						return 1;
-					}
-					case Z:
-					{
-						Utility::storeFloatInNative(amx, params[4], o->second->position[2]);
-						return 1;
-					}
 					default:
 					{
+						if (getCommonFloatData(o->second, static_cast<int>(params[3]), value))
+						{
+							Utility::storeFloatInNative(amx, params[4], value);
+							return 1;
+						}
 						error = InvalidData;
 						break;
 					}
@@ -237,34 +284,12 @@ int Manipulation::getFloatData(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedPickup>::iterator p = core->getData()->pickups.find(static_cast<int>(params[2]));
 			if (p != core->getData()->pickups.end())
 			{
-				switch (static_cast<int>(params[3]))
+				if (getCommonFloatData(p->second, static_cast<int>(params[3]), value))
 				{
-					case StreamDistance:
-					{
-						Utility::storeFloatInNative(amx, params[4], p->second->streamDistance);
-						return 1;
-					}
-					case X:
-					{
-						Utility::storeFloatInNative(amx, params[4], p->second->position[0]);
-						return 1;
-					}
-					case Y:
-					{
-						Utility::storeFloatInNative(amx, params[4], p->second->position[1]);
-						return 1;
-					}
-					case Z:
-					{
-						Utility::storeFloatInNative(amx, params[4], p->second->position[2]);
-						return 1;
-					}
-					default:
-					{
-						error = InvalidData;
-						break;
-					}
+					Utility::storeFloatInNative(amx, params[4], value);
+					return 1;
 				}
+				error = InvalidData;
 			}
 			else
 			{
@@ -284,28 +309,13 @@ int Manipulation::getFloatData(AMX *amx, cell *params)
 						Utility::storeFloatInNative(amx, params[4], c->second->size);
 						return 1;
 					}
-					case StreamDistance:
-					{
-						Utility::storeFloatInNative(amx, params[4], c->second->streamDistance);
-						return 1;
-					}
-					case X:
-					{
-						Utility::storeFloatInNative(amx, params[4], c->second->position[0]);
-						return 1;
-					}
-					case Y:
-					{
-						Utility::storeFloatInNative(amx, params[4], c->second->position[1]);
-						return 1;
-					}
-					case Z:
-					{
-						Utility::storeFloatInNative(amx, params[4], c->second->position[2]);
-						return 1;
-					}
 					default:
 					{
+						if (getCommonFloatData(c->second, static_cast<int>(params[3]), value))
+						{
+							Utility::storeFloatInNative(amx, params[4], value);
+							return 1;
+						}
 						error = InvalidData;
 						break;
 					}
@@ -344,28 +354,13 @@ int Manipulation::getFloatData(AMX *amx, cell *params)
 						Utility::storeFloatInNative(amx, params[4], r->second->size);
 						return 1;
 					}
-					case StreamDistance:
-					{
-						Utility::storeFloatInNative(amx, params[4], r->second->streamDistance);
-						return 1;
-					}
-					case X:
-					{
-						Utility::storeFloatInNative(amx, params[4], r->second->position[0]);
-						return 1;
-					}
-					case Y:
-					{
-						Utility::storeFloatInNative(amx, params[4], r->second->position[1]);
-						return 1;
-					}
-					case Z:
-					{
-						Utility::storeFloatInNative(amx, params[4], r->second->position[2]);
-						return 1;
-					}
 					default:
 					{
+						if (getCommonFloatData(r->second, static_cast<int>(params[3]), value))
+						{
+							Utility::storeFloatInNative(amx, params[4], value);
+							return 1;
+						}
 						error = InvalidData;
 						break;
 					}
@@ -382,34 +377,12 @@ int Manipulation::getFloatData(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedMapIcon>::iterator m = core->getData()->mapIcons.find(static_cast<int>(params[2]));
 			if (m != core->getData()->mapIcons.end())
 			{
-				switch (static_cast<int>(params[3]))
+				if (getCommonFloatData(m->second, static_cast<int>(params[3]), value))
 				{
-					case StreamDistance:
-					{
-						Utility::storeFloatInNative(amx, params[4], m->second->streamDistance);
-						return 1;
-					}
-					case X:
-					{
-						Utility::storeFloatInNative(amx, params[4], m->second->position[0]);
-						return 1;
-					}
-					case Y:
-					{
-						Utility::storeFloatInNative(amx, params[4], m->second->position[1]);
-						return 1;
-					}
-					case Z:
-					{
-						Utility::storeFloatInNative(amx, params[4], m->second->position[2]);
-						return 1;
-					}
-					default:
-					{
-						error = InvalidData;
-						break;
-					}
+					Utility::storeFloatInNative(amx, params[4], value);
+					return 1;
 				}
+				error = InvalidData;
 			}
 			else
 			{
@@ -456,31 +429,28 @@ int Manipulation::getFloatData(AMX *amx, cell *params)
 						Utility::storeFloatInNative(amx, params[4], t->second->drawDistance);
 						return 1;
 					}
-					case StreamDistance:
-					{
-						Utility::storeFloatInNative(amx, params[4], t->second->streamDistance);
-						return 1;
-					}
 					case AttachOffsetX:
-					case X:
 					{
 						Utility::storeFloatInNative(amx, params[4], t->second->position[0]);
 						return 1;
 					}
 					case AttachOffsetY:
-					case Y:
 					{
 						Utility::storeFloatInNative(amx, params[4], t->second->position[1]);
 						return 1;
 					}
 					case AttachOffsetZ:
-					case Z:
 					{
 						Utility::storeFloatInNative(amx, params[4], t->second->position[2]);
 						return 1;
 					}
 					default:
 					{
+						if (getCommonFloatData(t->second, static_cast<int>(params[3]), value))
+						{
+							Utility::storeFloatInNative(amx, params[4], value);
+							return 1;
+						}
 						error = InvalidData;
 						break;
 					}
@@ -765,33 +735,18 @@ int Manipulation::getFloatData(AMX *amx, cell *params)
 						Utility::storeFloatInNative(amx, params[4], a->second->health);
 						return 1;
 					}
-					case StreamDistance:
-					{
-						Utility::storeFloatInNative(amx, params[4], a->second->streamDistance);
-						return 1;
-					}
 					case Rotation:
 					{
 						Utility::storeFloatInNative(amx, params[4], a->second->rotation);
 						return 1;
 					}
-					case X:
-					{
-						Utility::storeFloatInNative(amx, params[4], a->second->position[0]);
-						return 1;
-					}
-					case Y:
-					{
-						Utility::storeFloatInNative(amx, params[4], a->second->position[1]);
-						return 1;
-					}
-					case Z:
-					{
-						Utility::storeFloatInNative(amx, params[4], a->second->position[2]);
-						return 1;
-					}
 					default:
 					{
+						if (getCommonFloatData(a->second, static_cast<int>(params[3]), value))
+						{
+							Utility::storeFloatInNative(amx, params[4], value);
+							return 1;
+						}
 						error = InvalidData;
 						break;
 					}
@@ -1041,45 +996,9 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedPickup>::iterator p = core->getData()->pickups.find(static_cast<int>(params[2]));
 			if (p != core->getData()->pickups.end())
 			{
-				switch (static_cast<int>(params[3]))
+				if (!setCommonFloatData(p->second, static_cast<int>(params[3]), amx_ctof(params[4]), reassign, update))
 				{
-					case StreamDistance:
-					{
-						Utility::setItemStreamDistance(*p->second, amx_ctof(params[4]));
-						reassign = true;
-						break;
-					}
-					case X:
-					{
-						p->second->position[0] = amx_ctof(params[4]);
-						if (p->second->cell)
-						{
-							reassign = true;
-						}
-						update = true;
-						break;
-					}
-					case Y:
-					{
-						p->second->position[1] = amx_ctof(params[4]);
-						if (p->second->cell)
-						{
-							reassign = true;
-						}
-						update = true;
-						break;
-					}
-					case Z:
-					{
-						p->second->position[2] = amx_ctof(params[4]);
-						update = true;
-						break;
-					}
-					default:
-					{
-						error = InvalidData;
-						break;
-					}
+					error = InvalidData;
 				}
 				if (reassign)
 				{
@@ -1113,41 +1032,12 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 						update = true;
 						break;
 					}
-					case StreamDistance:
-					{
-						Utility::setItemStreamDistance(*c->second, amx_ctof(params[4]));
-						reassign = true;
-						break;
-					}
-					case X:
-					{
-						c->second->position[0] = amx_ctof(params[4]);
-						if (c->second->cell)
-						{
-							reassign = true;
-						}
-						update = true;
-						break;
-					}
-					case Y:
-					{
-						c->second->position[1] = amx_ctof(params[4]);
-						if (c->second->cell)
-						{
-							reassign = true;
-						}
-						update = true;
-						break;
-					}
-					case Z:
-					{
-						c->second->position[2] = amx_ctof(params[4]);
-						update = true;
-						break;
-					}
 					default:
 					{
-						error = InvalidData;
+						if (!setCommonFloatData(c->second, static_cast<int>(params[3]), amx_ctof(params[4]), reassign, update))
+						{
+							error = InvalidData;
+						}
 						break;
 					}
 				}
@@ -1209,41 +1099,12 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 						update = true;
 						break;
 					}
-					case StreamDistance:
-					{
-						Utility::setItemStreamDistance(*r->second, amx_ctof(params[4]));
-						reassign = true;
-						break;
-					}
-					case X:
-					{
-						r->second->position[0] = amx_ctof(params[4]);
-						if (r->second->cell)
-						{
-							reassign = true;
-						}
-						update = true;
-						break;
-					}
-					case Y:
-					{
-						r->second->position[1] = amx_ctof(params[4]);
-						if (r->second->cell)
-						{
-							reassign = true;
-						}
-						update = true;
-						break;
-					}
-					case Z:
-					{
-						r->second->position[2] = amx_ctof(params[4]);
-						update = true;
-						break;
-					}
 					default:
 					{
-						error = InvalidData;
+						if (!setCommonFloatData(r->second, static_cast<int>(params[3]), amx_ctof(params[4]), reassign, update))
+						{
+							error = InvalidData;
+						}
 						break;
 					}
 				}
@@ -1279,45 +1140,9 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 			std::unordered_map<int, Item::SharedMapIcon>::iterator m = core->getData()->mapIcons.find(static_cast<int>(params[2]));
 			if (m != core->getData()->mapIcons.end())
 			{
-				switch (static_cast<int>(params[3]))
+				if (!setCommonFloatData(m->second, static_cast<int>(params[3]), amx_ctof(params[4]), reassign, update))
 				{
-					case StreamDistance:
-					{
-						Utility::setItemStreamDistance(*m->second, amx_ctof(params[4]));
-						reassign = true;
-						break;
-					}
-					case X:
-					{
-						m->second->position[0] = amx_ctof(params[4]);
-						if (m->second->cell)
-						{
-							reassign = true;
-						}
-						update = true;
-						break;
-					}
-					case Y:
-					{
-						m->second->position[1] = amx_ctof(params[4]);
-						if (m->second->cell)
-						{
-							reassign = true;
-						}
-						update = true;
-						break;
-					}
-					case Z:
-					{
-						m->second->position[2] = amx_ctof(params[4]);
-						update = true;
-						break;
-					}
-					default:
-					{
-						error = InvalidData;
-						break;
-					}
+					error = InvalidData;
 				}
 				if (reassign)
 				{
@@ -1351,14 +1176,7 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 						update = true;
 						break;
 					}
-					case StreamDistance:
-					{
-						Utility::setItemStreamDistance(*t->second, amx_ctof(params[4]));
-						reassign = true;
-						break;
-					}
 					case AttachOffsetX:
-					case X:
 					{
 						t->second->position[0] = amx_ctof(params[4]);
 						if (t->second->cell)
@@ -1369,7 +1187,6 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 						break;
 					}
 					case AttachOffsetY:
-					case Y:
 					{
 						t->second->position[1] = amx_ctof(params[4]);
 						if (t->second->cell)
@@ -1380,7 +1197,6 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 						break;
 					}
 					case AttachOffsetZ:
-					case Z:
 					{
 						t->second->position[2] = amx_ctof(params[4]);
 						update = true;
@@ -1388,7 +1204,10 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 					}
 					default:
 					{
-						error = InvalidData;
+						if (!setCommonFloatData(t->second, static_cast<int>(params[3]), amx_ctof(params[4]), reassign, update))
+						{
+							error = InvalidData;
+						}
 						break;
 					}
 				}
@@ -1680,47 +1499,18 @@ int Manipulation::setFloatData(AMX *amx, cell *params)
 						Utility::sendInternalActorsHealth(*a->second);
 						return 1;
 					}
-					case StreamDistance:
-					{
-						Utility::setItemStreamDistance(*a->second, amx_ctof(params[4]));
-						reassign = true;
-						break;
-					}
 					case Rotation:
 					{
 						a->second->rotation = amx_ctof(params[4]);
 						update = true;
 						break;
 					}
-					case X:
-					{
-						a->second->position[0] = amx_ctof(params[4]);
-						sendPosition = true;
-						if (a->second->cell)
-						{
-							reassign = true;
-						}
-						break;
-					}
-					case Y:
-					{
-						a->second->position[1] = amx_ctof(params[4]);
-						sendPosition = true;
-						if (a->second->cell)
-						{
-							reassign = true;
-						}
-						break;
-					}
-					case Z:
-					{
-						a->second->position[2] = amx_ctof(params[4]);
-						sendPosition = true;
-						break;
-					}
 					default:
 					{
-						error = InvalidData;
+						if (!setCommonFloatData(a->second, static_cast<int>(params[3]), amx_ctof(params[4]), reassign, sendPosition))
+						{
+							error = InvalidData;
+						}
 						break;
 					}
 				}
