@@ -22,6 +22,20 @@
 
 using namespace Manipulation;
 
+template<typename T>
+static void ensureItemAnyWorld(std::unordered_map<int, T> &items, int id, int data)
+{
+	if (data != WorldId)
+	{
+		return;
+	}
+	typename std::unordered_map<int, T>::iterator i = items.find(id);
+	if (i != items.end())
+	{
+		Utility::ensureAnyWorld(i->second->worlds);
+	}
+}
+
 int Manipulation::getArrayData(AMX *amx, cell *params)
 {
 	int error = -1, result = 0;
@@ -118,14 +132,7 @@ int Manipulation::setArrayData(AMX *amx, cell *params)
 		case STREAMER_TYPE_PICKUP:
 		{
 			result = setArrayDataForItem(core->getData()->pickups, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
-			if (static_cast<int>(params[3]) == WorldId)
-			{
-				std::unordered_map<int, Item::SharedPickup>::iterator p = core->getData()->pickups.find(static_cast<int>(params[2]));
-				if (p != core->getData()->pickups.end() && p->second->worlds.empty())
-				{
-					p->second->worlds.insert(-1);
-				}
-			}
+			ensureItemAnyWorld(core->getData()->pickups, static_cast<int>(params[2]), static_cast<int>(params[3]));
 			break;
 		}
 		case STREAMER_TYPE_CP:
@@ -168,14 +175,7 @@ int Manipulation::setArrayData(AMX *amx, cell *params)
 		case STREAMER_TYPE_ACTOR:
 		{
 			result = setArrayDataForItem(core->getData()->actors, amx, static_cast<int>(params[2]), static_cast<int>(params[3]), params[4], params[5], error);
-			if (static_cast<int>(params[3]) == WorldId)
-			{
-				std::unordered_map<int, Item::SharedActor>::iterator a = core->getData()->actors.find(static_cast<int>(params[2]));
-				if (a != core->getData()->actors.end() && a->second->worlds.empty())
-				{
-					a->second->worlds.insert(-1);
-				}
-			}
+			ensureItemAnyWorld(core->getData()->actors, static_cast<int>(params[2]), static_cast<int>(params[3]));
 			break;
 		}
 		default:
@@ -398,6 +398,7 @@ int Manipulation::removeArrayData(AMX *amx, cell *params)
 		case STREAMER_TYPE_PICKUP:
 		{
 			result = removeArrayDataForItem(core->getData()->pickups, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
+			ensureItemAnyWorld(core->getData()->pickups, static_cast<int>(params[2]), static_cast<int>(params[3]));
 			break;
 		}
 		case STREAMER_TYPE_CP:
@@ -440,6 +441,7 @@ int Manipulation::removeArrayData(AMX *amx, cell *params)
 		case STREAMER_TYPE_ACTOR:
 		{
 			result = removeArrayDataForItem(core->getData()->actors, static_cast<int>(params[2]), static_cast<int>(params[3]), static_cast<int>(params[4]), error);
+			ensureItemAnyWorld(core->getData()->actors, static_cast<int>(params[2]), static_cast<int>(params[3]));
 			break;
 		}
 		default:

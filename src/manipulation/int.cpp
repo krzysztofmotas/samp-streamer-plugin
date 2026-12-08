@@ -1147,10 +1147,7 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 					case WorldId:
 					{
 						Utility::setFirstValueInContainer(p->second->worlds, static_cast<int>(params[4]));
-						if (p->second->worlds.empty())
-						{
-							p->second->worlds.insert(-1);
-						}
+						Utility::ensureAnyWorld(p->second->worlds);
 						return 1;
 					}
 					default:
@@ -1431,7 +1428,8 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 					case Color:
 					{
 						t->second->color = static_cast<int>(params[4]);
-						update = true;
+						Utility::sendTextLabelText(t->second);
+						return 1;
 						break;
 					}
 					case ExtraId:
@@ -1643,10 +1641,7 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 					case WorldId:
 					{
 						Utility::setFirstValueInContainer(a->second->worlds, static_cast<int>(params[4]));
-						if (a->second->worlds.empty())
-						{
-							a->second->worlds.insert(-1);
-						}
+						Utility::ensureAnyWorld(a->second->worlds);
 						return 1;
 					}
 					default:

@@ -111,15 +111,7 @@ cell AMX_NATIVE_CALL Natives::UpdateDynamic3DTextLabelText(AMX *amx, cell *param
 
 		t->second->color = newColor;
 		t->second->text = newText;
-
-		for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-		{
-			std::unordered_map<int, int>::iterator i = p->second.internalTextLabels.find(t->first);
-			if (i != p->second.internalTextLabels.end())
-			{
-				ompgdk::UpdatePlayer3DTextLabelText(p->first, i->second, t->second->color, Utility::getTextLabelTextForLanguage(t->second, p->second.language).c_str());
-			}
-		}
+		Utility::sendTextLabelText(t->second);
 		return 1;
 	}
 	return 0;

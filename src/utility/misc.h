@@ -34,6 +34,7 @@ namespace Utility
 	Eigen::Vector3f getAreaCentre(const Item::Area &area, const std::variant<Polygon2d, Box2d, Box3d, Eigen::Vector2f, Eigen::Vector3f> &position);
 	void setObjectPosition(const Item::SharedObject &object, const Eigen::Vector3f &position);
 	void sendObjectPosition(const Item::Object &object);
+	void sendTextLabelText(const Item::SharedTextLabel &textLabel);
 	void sendObjectRotation(const Item::Object &object);
 	void sendInternalActorsPosition(const Item::Actor &actor);
 	void sendInternalActorsHealth(const Item::Actor &actor);
@@ -71,6 +72,14 @@ namespace Utility
 	{
 		container.push_back(value);
 		return true;
+	}
+
+	inline void ensureAnyWorld(std::unordered_set<int> &worlds)
+	{
+		if (worlds.empty())
+		{
+			worlds.insert(-1);
+		}
 	}
 
 	inline bool isItemInWorld(const std::unordered_set<int> &worlds, int worldId)

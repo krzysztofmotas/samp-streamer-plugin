@@ -232,6 +232,18 @@ static void sendToObjectViewers(const Item::Object &object, bool rotation, F sen
 	}
 }
 
+void Utility::sendTextLabelText(const Item::SharedTextLabel &textLabel)
+{
+	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
+	{
+		std::unordered_map<int, int>::iterator i = p->second.internalTextLabels.find(textLabel->textLabelId);
+		if (i != p->second.internalTextLabels.end())
+		{
+			ompgdk::UpdatePlayer3DTextLabelText(p->first, i->second, textLabel->color, getTextLabelTextForLanguage(textLabel, p->second.language).c_str());
+		}
+	}
+}
+
 void Utility::sendObjectPosition(const Item::Object &object)
 {
 	sendToObjectViewers(object, false, [&](int playerId, int internalId)
