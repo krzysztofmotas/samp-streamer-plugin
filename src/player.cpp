@@ -26,9 +26,9 @@ Player::Player(int id)
 	chunkTickCount[STREAMER_TYPE_OBJECT] = 0;
 	chunkTickCount[STREAMER_TYPE_MAP_ICON] = 0;
 	chunkTickCount[STREAMER_TYPE_3D_TEXT_LABEL] = 0;
-	chunkTickRate[STREAMER_TYPE_OBJECT] = 1;
-	chunkTickRate[STREAMER_TYPE_MAP_ICON] = 1;
-	chunkTickRate[STREAMER_TYPE_3D_TEXT_LABEL] = 1;
+	chunkTickRate[STREAMER_TYPE_OBJECT] = core->getData()->getGlobalChunkTickRate(STREAMER_TYPE_OBJECT);
+	chunkTickRate[STREAMER_TYPE_MAP_ICON] = core->getData()->getGlobalChunkTickRate(STREAMER_TYPE_MAP_ICON);
+	chunkTickRate[STREAMER_TYPE_3D_TEXT_LABEL] = core->getData()->getGlobalChunkTickRate(STREAMER_TYPE_3D_TEXT_LABEL);
 	currentVisibleObjects = core->getData()->getGlobalMaxVisibleItems(STREAMER_TYPE_OBJECT);
 	currentVisibleTextLabels = core->getData()->getGlobalMaxVisibleItems(STREAMER_TYPE_3D_TEXT_LABEL);
 	delayedCheckpoint = 0;
