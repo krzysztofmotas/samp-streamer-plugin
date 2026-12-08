@@ -217,7 +217,7 @@ cell AMX_NATIVE_CALL Natives::GetDynamicPolygonPoints(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(3);
 	std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[1]));
-	if (a != core->getData()->areas.end())
+	if (a != core->getData()->areas.end() && a->second->type == STREAMER_AREA_TYPE_POLYGON)
 	{
 		Utility::convertPolygonToArray(amx, params[2], params[3], std::get<Polygon2d>(a->second->position));
 		return static_cast<cell>(std::get<Polygon2d>(a->second->position).outer().size());
@@ -229,7 +229,7 @@ cell AMX_NATIVE_CALL Natives::GetDynamicPolygonNumberPoints(AMX *amx, cell *para
 {
 	CHECK_PARAMS(1);
 	std::unordered_map<int, Item::SharedArea>::iterator a = core->getData()->areas.find(static_cast<int>(params[1]));
-	if (a != core->getData()->areas.end())
+	if (a != core->getData()->areas.end() && a->second->type == STREAMER_AREA_TYPE_POLYGON)
 	{
 		return static_cast<cell>(std::get<Polygon2d>(a->second->position).outer().size());
 	}
