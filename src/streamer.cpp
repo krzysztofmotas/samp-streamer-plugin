@@ -746,6 +746,7 @@ void Streamer::processMovingObjects()
 		}
 		if (objectFinishedMoving)
 		{
+			core->getGrid()->refreshItemSummary<Streaming::ObjectTraits>(*o);
 			o = movingObjects.erase(o);
 		}
 		else

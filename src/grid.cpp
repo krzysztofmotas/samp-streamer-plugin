@@ -29,17 +29,30 @@ Grid::Grid()
 }
 
 template<typename Traits>
+static Streaming::CellItemSummary getItemSummary(const typename Traits::ItemType &item)
+{
+	if constexpr (Traits::summarized)
+	{
+		return Streaming::summarizeItem<Traits>(item);
+	}
+	else
+	{
+		return Streaming::CellItemSummary();
+	}
+}
+
+template<typename Traits>
 void Grid::addItem(const typename Traits::SharedItem &item)
 {
 	if (item->comparableStreamDistance > cellDistance || item->comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
 	{
-		Traits::cellItems(*globalCell).add(item);
+		Traits::cellItems(*globalCell).add(item, getItemSummary<Traits>(*item));
 		item->cell.reset();
 	}
 	else
 	{
 		const SharedCell &cell = cells[getCellId(Traits::gridPosition(*item))];
-		Traits::cellItems(*cell).add(item);
+		Traits::cellItems(*cell).add(item, getItemSummary<Traits>(*item));
 		item->cell = cell;
 	}
 }
@@ -72,6 +85,105 @@ void Grid::removeItem(const typename Traits::SharedItem &item, bool reassign)
 	else
 	{
 		Traits::onRemovedFromGrid(item);
+	}
+}
+
+template<typename Traits>
+void Grid::refreshItemSummary(const typename Traits::SharedItem &item)
+{
+	if constexpr (Traits::summarized)
+	{
+		Streaming::CellItemList<typename Traits::ItemType> &cellItems = item->cell ? Traits::cellItems(*item->cell) : Traits::cellItems(*globalCell);
+		cellItems.updateSummary(item, Streaming::summarizeItem<Traits>(*item));
+	}
+}
+
+template<typename Traits>
+static void refreshItemSummaryById(Grid &grid, int id)
+{
+	typename std::unordered_map<int, typename Traits::SharedItem>::const_iterator i = Traits::items().find(id);
+	if (i != Traits::items().end())
+	{
+		grid.refreshItemSummary<Traits>(i->second);
+	}
+}
+
+template<typename Traits>
+static void refreshAllItemSummariesOfType(Grid &grid)
+{
+	for (typename std::unordered_map<int, typename Traits::SharedItem>::const_iterator i = Traits::items().begin(); i != Traits::items().end(); ++i)
+	{
+		grid.refreshItemSummary<Traits>(i->second);
+	}
+}
+
+void Grid::refreshItemSummary(int type, int id)
+{
+	switch (type)
+	{
+		case STREAMER_TYPE_OBJECT:
+		{
+			refreshItemSummaryById<Streaming::ObjectTraits>(*this, id);
+			break;
+		}
+		case STREAMER_TYPE_PICKUP:
+		{
+			refreshItemSummaryById<Streaming::PickupTraits>(*this, id);
+			break;
+		}
+		case STREAMER_TYPE_MAP_ICON:
+		{
+			refreshItemSummaryById<Streaming::MapIconTraits>(*this, id);
+			break;
+		}
+		case STREAMER_TYPE_3D_TEXT_LABEL:
+		{
+			refreshItemSummaryById<Streaming::TextLabelTraits>(*this, id);
+			break;
+		}
+	}
+}
+
+void Grid::refreshAllItemSummaries(int type)
+{
+	switch (type)
+	{
+		case STREAMER_TYPE_OBJECT:
+		{
+			refreshAllItemSummariesOfType<Streaming::ObjectTraits>(*this);
+			break;
+		}
+		case STREAMER_TYPE_PICKUP:
+		{
+			refreshAllItemSummariesOfType<Streaming::PickupTraits>(*this);
+			break;
+		}
+		case STREAMER_TYPE_MAP_ICON:
+		{
+			refreshAllItemSummariesOfType<Streaming::MapIconTraits>(*this);
+			break;
+		}
+		case STREAMER_TYPE_3D_TEXT_LABEL:
+		{
+			refreshAllItemSummariesOfType<Streaming::TextLabelTraits>(*this);
+			break;
+		}
+	}
+}
+
+ScopedItemSummaryRefresh::ScopedItemSummaryRefresh(int type) : type(type), id(0), all(true) {}
+
+ScopedItemSummaryRefresh::ScopedItemSummaryRefresh(int type, int id) : type(type), id(id), all(false) {}
+
+ScopedItemSummaryRefresh::~ScopedItemSummaryRefresh()
+{
+	if (all)
+	{
+		core->getGrid()->refreshAllItemSummaries(type);
+	}
+	else
+	{
+		core->getGrid()->refreshItemSummary(type, id);
 	}
 }
 
@@ -351,3 +463,4 @@ template void Grid::removeItem<Streaming::MapIconTraits>(const Item::SharedMapIc
 template void Grid::removeItem<Streaming::ObjectTraits>(const Item::SharedObject &item, bool reassign);
 template void Grid::removeItem<Streaming::PickupTraits>(const Item::SharedPickup &item, bool reassign);
 template void Grid::removeItem<Streaming::TextLabelTraits>(const Item::SharedTextLabel &item, bool reassign);
+template void Grid::refreshItemSummary<Streaming::ObjectTraits>(const Item::SharedObject &item);

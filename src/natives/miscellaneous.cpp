@@ -343,6 +343,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetDistanceToAreaBoundary(AMX *amx, cell 
 cell AMX_NATIVE_CALL Natives::Streamer_ToggleItem(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(4);
+	ScopedItemSummaryRefresh summaryRefresh(static_cast<int>(params[2]), static_cast<int>(params[3]));
 	switch (static_cast<int>(params[2]))
 	{
 		case STREAMER_TYPE_OBJECT:
@@ -571,6 +572,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_IsToggleItem(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::Streamer_ToggleAllItems(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(5);
+	ScopedItemSummaryRefresh summaryRefresh(static_cast<int>(params[2]));
 	std::unordered_set<int> exceptions;
 	Utility::convertArrayToContainer(amx, params[4], params[5], exceptions);
 	switch (static_cast<int>(params[2]))
@@ -1129,7 +1131,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_DestroyAllVisibleItems(AMX *amx, cell *pa
 					if (serverWide || (m != core->getData()->mapIcons.end() && m->second->amx == amx))
 					{
 						ompgdk::RemovePlayerMapIcon(p->first, i->second);
-						i = p->second.internalMapIcons.erase(i);
+						i = p->second.eraseInternalMapIcon(i);
 					}
 					else
 					{
@@ -1147,7 +1149,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_DestroyAllVisibleItems(AMX *amx, cell *pa
 					if (serverWide || (t != core->getData()->textLabels.end() && t->second->amx == amx))
 					{
 						ompgdk::DeletePlayer3DTextLabel(p->first, i->second);
-						i = p->second.internalTextLabels.erase(i);
+						i = p->second.eraseInternalTextLabel(i);
 					}
 					else
 					{
@@ -2170,6 +2172,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetItemPos(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::Streamer_SetItemPos(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(5);
+	ScopedItemSummaryRefresh summaryRefresh(static_cast<int>(params[1]), static_cast<int>(params[2]));
 	Eigen::Vector3f newpos = Eigen::Vector3f(amx_ctof(params[3]), amx_ctof(params[4]), amx_ctof(params[5]));
 	switch (static_cast<int>(params[1]))
 	{
@@ -2500,6 +2503,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetItemOffset(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::Streamer_SetItemOffset(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(5);
+	ScopedItemSummaryRefresh summaryRefresh(static_cast<int>(params[1]), static_cast<int>(params[2]));
 	switch (static_cast<int>(params[1]))
 	{
 		case STREAMER_TYPE_OBJECT:

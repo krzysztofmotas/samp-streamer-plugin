@@ -59,31 +59,56 @@ void ItemStreamer::discoverItems(Player &player, const std::vector<SharedCell> &
 	Streaming::ExistingItems &existingItems = Traits::existingItems(player);
 	std::unordered_map<int, int> &internalItems = Traits::internalItems(player);
 	std::unordered_set<int> &removedItems = Traits::removedItems(player);
+	const Streaming::StreamedIds &streamedIds = Traits::streamedIds(player);
 	const float radiusMultiplier = player.radiusMultipliers[Traits::type];
 	discoveredItems.clear();
 	existingItems.clear();
 	for (std::vector<SharedCell>::const_iterator c = cells.begin(); c != cells.end(); ++c)
 	{
-		const std::vector<typename Traits::SharedItem> &cellItems = Traits::cellItems(**c).get();
-		for (typename std::vector<typename Traits::SharedItem>::const_iterator i = cellItems.begin(); i != cellItems.end(); ++i)
+		const Streaming::CellItemList<typename Traits::ItemType> &cellItems = Traits::cellItems(**c);
+		const std::size_t count = cellItems.size();
+		for (std::size_t i = 0; i < count; ++i)
 		{
+			const Streaming::CellItemSummary &summary = cellItems.getSummary(i);
 			float distance = 0.0f;
-			if (!Streaming::isItemInStreamRange<Traits>(player, **i, radiusMultiplier, distance))
+			if (summary.flags & Streaming::CellItemSummary::SUMMARY_COMPLETE)
+			{
+				if (summary.comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF)
+				{
+					distance = std::numeric_limits<float>::infinity() * -1.0f;
+				}
+				else
+				{
+					distance = static_cast<float>(boost::geometry::comparable_distance(player.position, summary.position));
+				}
+				if (!(distance < (summary.comparableStreamDistance * radiusMultiplier)))
+				{
+					continue;
+				}
+				if (!(summary.flags & Streaming::CellItemSummary::SUMMARY_ANY_INTERIOR) && summary.interiorId != player.interiorId)
+				{
+					continue;
+				}
+				if (!(summary.flags & Streaming::CellItemSummary::SUMMARY_ANY_WORLD) && summary.worldId != player.worldId)
+				{
+					continue;
+				}
+			}
+			else if (!Streaming::isItemInStreamRange<Traits>(player, *cellItems.getItem(i), radiusMultiplier, distance))
 			{
 				continue;
 			}
-			const int itemId = Traits::id(**i);
-			if (internalItems.find(itemId) == internalItems.end())
+			if (!streamedIds.test(summary.id))
 			{
-				discoveredItems.insert(typename Item::Bimap<typename Traits::SharedItem>::Type::value_type(std::make_tuple((*i)->priority, distance), std::make_tuple(itemId, *i)));
+				discoveredItems.insert(typename Item::Bimap<typename Traits::SharedItem>::Type::value_type(std::make_tuple(summary.priority, distance), std::make_tuple(summary.id, cellItems.getItem(i))));
 			}
 			else
 			{
 				if (!removedItems.empty())
 				{
-					removedItems.erase(itemId);
+					removedItems.erase(summary.id);
 				}
-				existingItems.add((*i)->priority, distance, itemId);
+				existingItems.add(summary.priority, distance, summary.id);
 			}
 		}
 	}

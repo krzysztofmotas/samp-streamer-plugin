@@ -49,6 +49,7 @@ namespace Streaming
 		typedef Item::Actor ItemType;
 		typedef Item::SharedActor SharedItem;
 
+		static const bool summarized = false;
 		static const int type = STREAMER_TYPE_ACTOR;
 
 		static inline CellItemList<ItemType> &cellItems(Cell &cell) { return cell.actors; }
@@ -62,6 +63,7 @@ namespace Streaming
 		typedef Item::Checkpoint ItemType;
 		typedef Item::SharedCheckpoint SharedItem;
 
+		static const bool summarized = false;
 		static const int type = STREAMER_TYPE_CP;
 		static const Profiler::Section processSection = Profiler::SECTION_CHECKPOINTS;
 
@@ -87,6 +89,7 @@ namespace Streaming
 		typedef Item::MapIcon ItemType;
 		typedef Item::SharedMapIcon SharedItem;
 
+		static const bool summarized = true;
 		static const int type = STREAMER_TYPE_MAP_ICON;
 		static const Profiler::Section discoverSection = Profiler::SECTION_CHUNK_DISCOVER_MAP_ICONS;
 		static const Profiler::Section streamSection = Profiler::SECTION_CHUNK_STREAM_MAP_ICONS;
@@ -98,8 +101,10 @@ namespace Streaming
 		static inline int id(const ItemType &item) { return item.mapIconId; }
 		static inline Eigen::Vector2f gridPosition(const ItemType &item) { return getStaticItemGridPosition(item); }
 		static inline void onRemovedFromGrid(const SharedItem &) {}
+		static inline bool hasDynamicPosition(const ItemType &) { return false; }
 		static inline const std::unordered_set<int> &worlds(const ItemType &item) { return item.worlds; }
 		static inline float distance(const Eigen::Vector3f &position, const ItemType &item) { return getStaticItemDistance(position, item); }
+		static inline StreamedIds &streamedIds(Player &player) { return player.streamedMapIconIds; }
 		static inline std::unordered_map<int, int> &internalItems(Player &player) { return player.internalMapIcons; }
 		static inline Item::Bimap<SharedItem>::Type &discoveredItems(Player &player) { return player.discoveredMapIcons; }
 		static inline ExistingItems &existingItems(Player &player) { return player.existingMapIcons; }
@@ -117,6 +122,7 @@ namespace Streaming
 		typedef Item::Object ItemType;
 		typedef Item::SharedObject SharedItem;
 
+		static const bool summarized = true;
 		static const int type = STREAMER_TYPE_OBJECT;
 		static const Profiler::Section discoverSection = Profiler::SECTION_CHUNK_DISCOVER_OBJECTS;
 		static const Profiler::Section streamSection = Profiler::SECTION_CHUNK_STREAM_OBJECTS;
@@ -137,7 +143,9 @@ namespace Streaming
 		static inline int id(const ItemType &item) { return item.objectId; }
 		static inline Eigen::Vector2f gridPosition(const ItemType &item) { return getAttachableItemGridPosition(item); }
 		static void onRemovedFromGrid(const SharedItem &item);
+		static inline bool hasDynamicPosition(const ItemType &item) { return item.attach || item.move; }
 		static inline const std::unordered_set<int> &worlds(const ItemType &item) { return item.attach ? item.attach->worlds : item.worlds; }
+		static inline StreamedIds &streamedIds(Player &player) { return player.streamedObjectIds; }
 		static inline std::unordered_map<int, int> &internalItems(Player &player) { return player.internalObjects; }
 		static inline Item::Bimap<SharedItem>::Type &discoveredItems(Player &player) { return player.discoveredObjects; }
 		static inline ExistingItems &existingItems(Player &player) { return player.existingObjects; }
@@ -164,6 +172,7 @@ namespace Streaming
 		typedef Item::Pickup ItemType;
 		typedef Item::SharedPickup SharedItem;
 
+		static const bool summarized = true;
 		static const int type = STREAMER_TYPE_PICKUP;
 		static const Profiler::Section discoverSection = Profiler::SECTION_PICKUPS;
 		static const Profiler::Section streamSection = Profiler::SECTION_PICKUPS;
@@ -175,8 +184,10 @@ namespace Streaming
 		static inline int id(const ItemType &item) { return item.pickupId; }
 		static inline Eigen::Vector2f gridPosition(const ItemType &item) { return getStaticItemGridPosition(item); }
 		static inline void onRemovedFromGrid(const SharedItem &) {}
+		static inline bool hasDynamicPosition(const ItemType &) { return false; }
 		static inline const std::unordered_set<int> &worlds(const ItemType &item) { return item.worlds; }
 		static inline float distance(const Eigen::Vector3f &position, const ItemType &item) { return getStaticItemDistance(position, item); }
+		static inline StreamedIds &streamedIds(Player &player) { return player.streamedPickupIds; }
 		static inline std::unordered_map<int, int> &internalItems(Player &player) { return player.internalPickups; }
 		static inline Item::Bimap<SharedItem>::Type &discoveredItems(Player &player) { return player.discoveredPickups; }
 		static inline ExistingItems &existingItems(Player &player) { return player.existingPickups; }
@@ -194,6 +205,7 @@ namespace Streaming
 		typedef Item::RaceCheckpoint ItemType;
 		typedef Item::SharedRaceCheckpoint SharedItem;
 
+		static const bool summarized = false;
 		static const int type = STREAMER_TYPE_RACE_CP;
 		static const Profiler::Section processSection = Profiler::SECTION_RACE_CHECKPOINTS;
 
@@ -219,6 +231,7 @@ namespace Streaming
 		typedef Item::TextLabel ItemType;
 		typedef Item::SharedTextLabel SharedItem;
 
+		static const bool summarized = true;
 		static const int type = STREAMER_TYPE_3D_TEXT_LABEL;
 		static const Profiler::Section discoverSection = Profiler::SECTION_CHUNK_DISCOVER_TEXT_LABELS;
 		static const Profiler::Section streamSection = Profiler::SECTION_CHUNK_STREAM_TEXT_LABELS;
@@ -230,7 +243,9 @@ namespace Streaming
 		static inline int id(const ItemType &item) { return item.textLabelId; }
 		static inline Eigen::Vector2f gridPosition(const ItemType &item) { return getAttachableItemGridPosition(item); }
 		static void onRemovedFromGrid(const SharedItem &item);
+		static inline bool hasDynamicPosition(const ItemType &item) { return static_cast<bool>(item.attach); }
 		static inline const std::unordered_set<int> &worlds(const ItemType &item) { return item.attach ? item.attach->worlds : item.worlds; }
+		static inline StreamedIds &streamedIds(Player &player) { return player.streamedTextLabelIds; }
 		static inline std::unordered_map<int, int> &internalItems(Player &player) { return player.internalTextLabels; }
 		static inline Item::Bimap<SharedItem>::Type &discoveredItems(Player &player) { return player.discoveredTextLabels; }
 		static inline ExistingItems &existingItems(Player &player) { return player.existingTextLabels; }
@@ -251,6 +266,38 @@ namespace Streaming
 			return getStaticItemDistance(position, item);
 		}
 	};
+	template<typename Traits>
+	inline CellItemSummary summarizeItem(const typename Traits::ItemType &item)
+	{
+		CellItemSummary summary;
+		summary.position = item.position + item.positionOffset;
+		summary.comparableStreamDistance = item.comparableStreamDistance;
+		summary.id = Traits::id(item);
+		summary.priority = item.priority;
+		const std::unordered_set<int> &worlds = Traits::worlds(item);
+		if (Traits::hasDynamicPosition(item) || !item.areas.empty() || !item.players.all() || worlds.size() > 1 || item.interiors.size() > 1)
+		{
+			return summary;
+		}
+		summary.flags = CellItemSummary::SUMMARY_COMPLETE;
+		if (worlds.empty())
+		{
+			summary.flags |= CellItemSummary::SUMMARY_ANY_WORLD;
+		}
+		else
+		{
+			summary.worldId = *worlds.begin();
+		}
+		if (item.interiors.empty())
+		{
+			summary.flags |= CellItemSummary::SUMMARY_ANY_INTERIOR;
+		}
+		else
+		{
+			summary.interiorId = *item.interiors.begin();
+		}
+		return summary;
+	}
 }
 
 #endif

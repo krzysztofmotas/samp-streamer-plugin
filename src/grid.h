@@ -63,6 +63,12 @@ public:
 	template<typename Traits>
 	void removeItem(const typename Traits::SharedItem &item, bool reassign);
 
+	template<typename Traits>
+	void refreshItemSummary(const typename Traits::SharedItem &item);
+
+	void refreshItemSummary(int type, int id);
+	void refreshAllItemSummaries(int type);
+
 	void removeActor(const Item::SharedActor &actor, bool reassign = false);
 	void removeArea(const Item::SharedArea &area, bool reassign = false);
 	void removeCheckpoint(const Item::SharedCheckpoint &checkpoint, bool reassign = false);
@@ -106,6 +112,19 @@ private:
 
 	CellId getCellId(const Eigen::Vector2f &position, bool insert = true);
 
+};
+
+class ScopedItemSummaryRefresh
+{
+public:
+	explicit ScopedItemSummaryRefresh(int type);
+	ScopedItemSummaryRefresh(int type, int id);
+	~ScopedItemSummaryRefresh();
+
+private:
+	int type;
+	int id;
+	bool all;
 };
 
 #endif

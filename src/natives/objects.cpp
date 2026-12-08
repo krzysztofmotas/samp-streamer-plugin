@@ -96,6 +96,7 @@ cell AMX_NATIVE_CALL Natives::GetDynamicObjectPos(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::SetDynamicObjectPos(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(4);
+	ScopedItemSummaryRefresh summaryRefresh(STREAMER_TYPE_OBJECT, static_cast<int>(params[1]));
 	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
 	if (o != core->getData()->objects.end())
 	{
@@ -229,6 +230,7 @@ cell AMX_NATIVE_CALL Natives::SetDynamicObjectNoCameraCol(AMX *amx, cell *params
 cell AMX_NATIVE_CALL Natives::MoveDynamicObject(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(8);
+	ScopedItemSummaryRefresh summaryRefresh(STREAMER_TYPE_OBJECT, static_cast<int>(params[1]));
 	if (!amx_ctof(params[5]))
 	{
 		return 0;
@@ -283,6 +285,7 @@ cell AMX_NATIVE_CALL Natives::MoveDynamicObject(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::StopDynamicObject(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(1);
+	ScopedItemSummaryRefresh summaryRefresh(STREAMER_TYPE_OBJECT, static_cast<int>(params[1]));
 	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
 	if (o != core->getData()->objects.end())
 	{
@@ -356,6 +359,7 @@ cell AMX_NATIVE_CALL Natives::AttachCameraToDynamicObject(AMX *amx, cell *params
 cell AMX_NATIVE_CALL Natives::AttachDynamicObjectToObject(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(9);
+	ScopedItemSummaryRefresh summaryRefresh(STREAMER_TYPE_OBJECT, static_cast<int>(params[1]));
 	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
 	if (o != core->getData()->objects.end())
 	{
@@ -425,6 +429,7 @@ cell AMX_NATIVE_CALL Natives::AttachDynamicObjectToObject(AMX *amx, cell *params
 cell AMX_NATIVE_CALL Natives::AttachDynamicObjectToPlayer(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(8);
+	ScopedItemSummaryRefresh summaryRefresh(STREAMER_TYPE_OBJECT, static_cast<int>(params[1]));
 	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
 	if (o != core->getData()->objects.end())
 	{
@@ -476,6 +481,7 @@ cell AMX_NATIVE_CALL Natives::AttachDynamicObjectToPlayer(AMX *amx, cell *params
 cell AMX_NATIVE_CALL Natives::AttachDynamicObjectToVehicle(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(8);
+	ScopedItemSummaryRefresh summaryRefresh(STREAMER_TYPE_OBJECT, static_cast<int>(params[1]));
 	std::unordered_map<int, Item::SharedObject>::iterator o = core->getData()->objects.find(static_cast<int>(params[1]));
 	if (o != core->getData()->objects.end())
 	{

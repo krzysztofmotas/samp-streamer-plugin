@@ -21,6 +21,7 @@
 #include "identifier.h"
 #include "network-pacer.h"
 #include "streaming/existing-items.h"
+#include "streaming/streamed-ids.h"
 
 struct Player
 {
@@ -78,15 +79,46 @@ struct Player
 	std::unordered_map<int, int> internalPickupsReverse;
 	std::unordered_map<int, int> internalTextLabels;
 
+	Streaming::StreamedIds streamedMapIconIds;
+	Streaming::StreamedIds streamedObjectIds;
+	Streaming::StreamedIds streamedPickupIds;
+	Streaming::StreamedIds streamedTextLabelIds;
+
+	inline void insertInternalMapIcon(int streamerId, int internalId)
+	{
+		internalMapIcons.insert(std::make_pair(streamerId, internalId));
+		streamedMapIconIds.set(streamerId);
+	}
+
+	inline std::unordered_map<int, int>::iterator eraseInternalMapIcon(std::unordered_map<int, int>::iterator i)
+	{
+		streamedMapIconIds.reset(i->first);
+		return internalMapIcons.erase(i);
+	}
+
+	inline void insertInternalTextLabel(int streamerId, int internalId)
+	{
+		internalTextLabels.insert(std::make_pair(streamerId, internalId));
+		streamedTextLabelIds.set(streamerId);
+	}
+
+	inline std::unordered_map<int, int>::iterator eraseInternalTextLabel(std::unordered_map<int, int>::iterator i)
+	{
+		streamedTextLabelIds.reset(i->first);
+		return internalTextLabels.erase(i);
+	}
+
 	inline void insertInternalObject(int streamerId, int internalId)
 	{
 		internalObjects.insert(std::make_pair(streamerId, internalId));
 		internalObjectsReverse.insert(std::make_pair(internalId, streamerId));
+		streamedObjectIds.set(streamerId);
 	}
 
 	inline std::unordered_map<int, int>::iterator eraseInternalObject(std::unordered_map<int, int>::iterator i)
 	{
 		internalObjectsReverse.erase(i->second);
+		streamedObjectIds.reset(i->first);
 		return internalObjects.erase(i);
 	}
 
@@ -101,11 +133,13 @@ struct Player
 	{
 		internalPickups.insert(std::make_pair(streamerId, internalId));
 		internalPickupsReverse.insert(std::make_pair(internalId, streamerId));
+		streamedPickupIds.set(streamerId);
 	}
 
 	inline std::unordered_map<int, int>::iterator eraseInternalPickup(std::unordered_map<int, int>::iterator i)
 	{
 		internalPickupsReverse.erase(i->second);
+		streamedPickupIds.reset(i->first);
 		return internalPickups.erase(i);
 	}
 

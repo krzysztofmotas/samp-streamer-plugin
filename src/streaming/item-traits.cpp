@@ -7,7 +7,7 @@ void Streaming::MapIconTraits::destroy(Player &player, std::unordered_map<int, i
 	ompgdk::RemovePlayerMapIcon(player.playerId, internalItem->second);
 	core->getNetworkPacer()->consume(player, StreamCost::REMOVE_MAP_ICON_BYTES, StreamCost::MAP_ICON_WORK);
 	player.mapIconIdentifier.remove(internalItem->second, player.internalMapIcons.size());
-	player.internalMapIcons.erase(internalItem);
+	player.eraseInternalMapIcon(internalItem);
 }
 
 bool Streaming::MapIconTraits::create(Player &player, const SharedItem &sharedItem, StreamState &)
@@ -16,7 +16,7 @@ bool Streaming::MapIconTraits::create(Player &player, const SharedItem &sharedIt
 	const int internalId = player.mapIconIdentifier.get();
 	ompgdk::SetPlayerMapIcon(player.playerId, internalId, item.position[0], item.position[1], item.position[2], item.type, item.color, item.style);
 	core->getNetworkPacer()->consume(player, StreamCost::SET_MAP_ICON_BYTES, StreamCost::MAP_ICON_WORK);
-	player.internalMapIcons.insert(std::make_pair(item.mapIconId, internalId));
+	player.insertInternalMapIcon(item.mapIconId, internalId);
 	return true;
 }
 
@@ -131,7 +131,7 @@ void Streaming::TextLabelTraits::destroy(Player &player, std::unordered_map<int,
 {
 	ompgdk::DeletePlayer3DTextLabel(player.playerId, internalItem->second);
 	core->getNetworkPacer()->consume(player, StreamCost::DELETE_TEXT_LABEL_BYTES, StreamCost::DESTROY_WORK);
-	player.internalTextLabels.erase(internalItem);
+	player.eraseInternalTextLabel(internalItem);
 }
 
 bool Streaming::TextLabelTraits::create(Player &player, const SharedItem &sharedItem, StreamState &)
@@ -144,7 +144,7 @@ bool Streaming::TextLabelTraits::create(Player &player, const SharedItem &shared
 		return false;
 	}
 	core->getNetworkPacer()->consume(player, StreamCost::CREATE_TEXT_LABEL_BYTES + static_cast<int>(text.length()), StreamCost::CREATE_WORK);
-	player.internalTextLabels.insert(std::make_pair(item.textLabelId, internalId));
+	player.insertInternalTextLabel(item.textLabelId, internalId);
 	return true;
 }
 

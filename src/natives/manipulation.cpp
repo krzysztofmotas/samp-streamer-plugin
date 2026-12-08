@@ -29,6 +29,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetFloatData(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::Streamer_SetFloatData(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(4);
+	ScopedItemSummaryRefresh summaryRefresh(static_cast<int>(params[1]), static_cast<int>(params[2]));
 	return static_cast<cell>(Manipulation::setFloatData(amx, params));
 }
 
@@ -41,12 +42,14 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetIntData(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::Streamer_SetIntData(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(4);
+	ScopedItemSummaryRefresh summaryRefresh(static_cast<int>(params[1]), static_cast<int>(params[2]));
 	return static_cast<cell>(Manipulation::setIntData(amx, params));
 }
 
 cell AMX_NATIVE_CALL Natives::Streamer_RemoveIntData(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(3);
+	ScopedItemSummaryRefresh summaryRefresh(static_cast<int>(params[1]), static_cast<int>(params[2]));
 	return static_cast<cell>(Manipulation::removeIntData(amx, params));
 }
 
@@ -65,6 +68,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_GetArrayData(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::Streamer_SetArrayData(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(5);
+	ScopedItemSummaryRefresh summaryRefresh(static_cast<int>(params[1]), static_cast<int>(params[2]));
 	return static_cast<cell>(Manipulation::setArrayData(amx, params));
 }
 
@@ -77,12 +81,14 @@ cell AMX_NATIVE_CALL Natives::Streamer_IsInArrayData(AMX *amx, cell *params)
 cell AMX_NATIVE_CALL Natives::Streamer_AppendArrayData(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(4);
+	ScopedItemSummaryRefresh summaryRefresh(static_cast<int>(params[1]), static_cast<int>(params[2]));
 	return static_cast<cell>(Manipulation::appendArrayData(amx, params));
 }
 
 cell AMX_NATIVE_CALL Natives::Streamer_RemoveArrayData(AMX *amx, cell *params)
 {
 	CHECK_PARAMS(4);
+	ScopedItemSummaryRefresh summaryRefresh(static_cast<int>(params[1]), static_cast<int>(params[2]));
 	return static_cast<cell>(Manipulation::removeArrayData(amx, params));
 }
 
