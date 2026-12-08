@@ -21,6 +21,7 @@
 Data::Data()
 {
 	errorCallbackEnabled = false;
+	std::fill(std::begin(globalChunkTickRate), std::end(globalChunkTickRate), 0);
 	globalChunkTickRate[STREAMER_TYPE_OBJECT] = 1;
 	globalChunkTickRate[STREAMER_TYPE_MAP_ICON] = 1;
 	globalChunkTickRate[STREAMER_TYPE_3D_TEXT_LABEL] = 1;
