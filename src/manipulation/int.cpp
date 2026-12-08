@@ -18,6 +18,7 @@
 
 #include "int.h"
 #include "../core.h"
+#include "../streaming/item-traits.h"
 #include "../utility.h"
 
 int Manipulation::getIntData(AMX *amx, cell *params)
@@ -1093,53 +1094,7 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 				}
 				if (update)
 				{
-					for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-					{
-						std::unordered_map<int, int>::iterator i = p->second.internalObjects.find(o->first);
-						if (i != p->second.internalObjects.end())
-						{
-							ompgdk::DestroyPlayerObject(p->first, i->second);
-							p->second.updateInternalObject(i, ompgdk::CreatePlayerObject(p->first, o->second->modelId, o->second->position[0], o->second->position[1], o->second->position[2], o->second->rotation[0], o->second->rotation[1], o->second->rotation[2], o->second->drawDistance));
-							if (o->second->attach)
-							{
-								if (o->second->attach->object != INVALID_STREAMER_ID)
-								{
-									std::unordered_map<int, int>::iterator j = p->second.internalObjects.find(o->second->attach->object);
-									if (j != p->second.internalObjects.end())
-									{
-										ompgdk::AttachPlayerObjectToObject(p->first, i->second, j->second, o->second->attach->positionOffset[0], o->second->attach->positionOffset[1], o->second->attach->positionOffset[2], o->second->attach->rotation[0], o->second->attach->rotation[1], o->second->attach->rotation[2], o->second->attach->syncRotation);
-									}
-								}
-								else if (o->second->attach->player != INVALID_PLAYER_ID)
-								{
-									ompgdk::AttachPlayerObjectToPlayer(p->first, i->second, o->second->attach->player, o->second->attach->positionOffset[0], o->second->attach->positionOffset[1], o->second->attach->positionOffset[2], o->second->attach->rotation[0], o->second->attach->rotation[1], o->second->attach->rotation[2]);
-								}
-								else if (o->second->attach->vehicle != INVALID_VEHICLE_ID)
-								{
-									ompgdk::AttachPlayerObjectToVehicle(p->first, i->second, o->second->attach->vehicle, o->second->attach->positionOffset[0], o->second->attach->positionOffset[1], o->second->attach->positionOffset[2], o->second->attach->rotation[0], o->second->attach->rotation[1], o->second->attach->rotation[2]);
-								}
-							}
-							else if (o->second->move)
-							{
-								ompgdk::MovePlayerObject(p->first, i->second, std::get<0>(o->second->move->position)[0], std::get<0>(o->second->move->position)[1], std::get<0>(o->second->move->position)[2], o->second->move->speed, std::get<0>(o->second->move->rotation)[0], std::get<0>(o->second->move->rotation)[1], std::get<0>(o->second->move->rotation)[2]);
-							}
-							for (std::unordered_map<int, Item::Object::Material>::iterator m = o->second->materials.begin(); m != o->second->materials.end(); ++m)
-							{
-								if (m->second.main)
-								{
-									ompgdk::SetPlayerObjectMaterial(p->first, i->second, m->first, m->second.main->modelId, m->second.main->txdFileName.c_str(), m->second.main->textureName.c_str(), m->second.main->materialColor);
-								}
-								else if (m->second.text)
-								{
-									ompgdk::SetPlayerObjectMaterialText(p->first, i->second, Utility::getMaterialTextForLanguage(m->second.text, p->second.language).c_str(), m->first, m->second.text->materialSize, m->second.text->fontFace.c_str(), m->second.text->fontSize, m->second.text->bold, m->second.text->fontColor, m->second.text->backColor, m->second.text->textAlignment);
-								}
-							}
-							if (o->second->noCameraCollision)
-							{
-								ompgdk::SetPlayerObjectNoCameraCol(p->first, i->second);
-							}
-						}
-					}
+					Streaming::recreateForViewers<Streaming::ObjectTraits>(o->second);
 				}
 				return 1;
 			}
@@ -1402,15 +1357,7 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 				}
 				if (update)
 				{
-					for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-					{
-						std::unordered_map<int, int>::iterator i = p->second.internalMapIcons.find(m->first);
-						if (i != p->second.internalMapIcons.end())
-						{
-							ompgdk::RemovePlayerMapIcon(p->first, i->second);
-							ompgdk::SetPlayerMapIcon(p->first, i->second, m->second->position[0], m->second->position[1], m->second->position[2], m->second->type, m->second->color, m->second->style);
-						}
-					}
+					Streaming::recreateForViewers<Streaming::MapIconTraits>(m->second);
 				}
 				return 1;
 			}
@@ -1534,15 +1481,7 @@ int Manipulation::setIntData(AMX *amx, cell *params)
 							t->second->position.setZero();
 						}
 					}
-					for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-					{
-						std::unordered_map<int, int>::iterator i = p->second.internalTextLabels.find(t->first);
-						if (i != p->second.internalTextLabels.end())
-						{
-							ompgdk::DeletePlayer3DTextLabel(p->first, i->second);
-							i->second = ompgdk::CreatePlayer3DTextLabel(p->first, Utility::getTextLabelTextForLanguage(t->second, p->second.language).c_str(), t->second->color, t->second->position[0], t->second->position[1], t->second->position[2], t->second->drawDistance, t->second->attach ? t->second->attach->player : INVALID_PLAYER_ID, t->second->attach ? t->second->attach->vehicle : INVALID_VEHICLE_ID, t->second->testLOS);
-						}
-					}
+					Streaming::recreateForViewers<Streaming::TextLabelTraits>(t->second);
 				}
 				return 1;
 			}

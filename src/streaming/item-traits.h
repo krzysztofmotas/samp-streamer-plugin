@@ -120,6 +120,7 @@ namespace Streaming
 		static inline StreamDecision prepare(const Player &, const ItemType &, bool, StreamState &) { return STREAM_PROCEED; }
 		static void destroy(Player &player, std::unordered_map<int, int>::iterator internalItem);
 		static bool create(Player &player, const SharedItem &item, StreamState &state);
+		static void recreate(Player &player, std::unordered_map<int, int>::iterator internalItem, const SharedItem &item);
 	};
 
 	struct ObjectTraits
@@ -161,6 +162,7 @@ namespace Streaming
 		static StreamDecision prepare(const Player &player, const ItemType &item, bool automatic, StreamState &state);
 		static void destroy(Player &player, std::unordered_map<int, int>::iterator internalItem);
 		static bool create(Player &player, const SharedItem &item, StreamState &state);
+		static void recreate(Player &player, std::unordered_map<int, int>::iterator internalItem, const SharedItem &item);
 
 		static inline float distance(const Eigen::Vector3f &position, const ItemType &item)
 		{
@@ -190,7 +192,11 @@ namespace Streaming
 		static inline Eigen::Vector2f gridPosition(const ItemType &item) { return getStaticItemGridPosition(item); }
 		static inline void onRemovedFromGrid(const SharedItem &) {}
 		static inline bool hasDynamicPosition(const ItemType &) { return false; }
-		static inline const std::unordered_set<int> &worlds(const ItemType &item) { return item.worlds; }
+		static inline const std::unordered_set<int> &worlds(const ItemType &item)
+		{
+			static const std::unordered_set<int> anyWorld;
+			return item.worlds.find(-1) != item.worlds.end() ? anyWorld : item.worlds;
+		}
 		static inline float distance(const Eigen::Vector3f &position, const ItemType &item) { return getStaticItemDistance(position, item); }
 		static inline StreamedIds &streamedIds(Player &player) { return player.streamedPickupIds; }
 		static inline std::unordered_map<int, int> &internalItems(Player &player) { return player.internalPickups; }
@@ -266,6 +272,7 @@ namespace Streaming
 		static inline StreamDecision prepare(const Player &, const ItemType &, bool, StreamState &) { return STREAM_PROCEED; }
 		static void destroy(Player &player, std::unordered_map<int, int>::iterator internalItem);
 		static bool create(Player &player, const SharedItem &item, StreamState &state);
+		static void recreate(Player &player, std::unordered_map<int, int>::iterator internalItem, const SharedItem &item);
 
 		static inline float distance(const Eigen::Vector3f &position, const ItemType &item)
 		{
@@ -307,6 +314,20 @@ namespace Streaming
 			summary.interiorId = *item.interiors.begin();
 		}
 		return summary;
+	}
+	template<typename Traits>
+	inline void recreateForViewers(const typename Traits::SharedItem &item)
+	{
+		const int itemId = Traits::id(*item);
+		for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
+		{
+			std::unordered_map<int, int> &internalItems = Traits::internalItems(p->second);
+			std::unordered_map<int, int>::iterator i = internalItems.find(itemId);
+			if (i != internalItems.end())
+			{
+				Traits::recreate(p->second, i, item);
+			}
+		}
 	}
 }
 

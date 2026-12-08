@@ -10,6 +10,14 @@ void Streaming::MapIconTraits::destroy(Player &player, std::unordered_map<int, i
 	player.eraseInternalMapIcon(internalItem);
 }
 
+void Streaming::MapIconTraits::recreate(Player &player, std::unordered_map<int, int>::iterator internalItem, const SharedItem &sharedItem)
+{
+	const ItemType &item = *sharedItem;
+	ompgdk::RemovePlayerMapIcon(player.playerId, internalItem->second);
+	ompgdk::SetPlayerMapIcon(player.playerId, internalItem->second, item.position[0], item.position[1], item.position[2], item.type, item.color, item.style);
+	core->getNetworkPacer()->consume(player, StreamCost::REMOVE_MAP_ICON_BYTES + StreamCost::SET_MAP_ICON_BYTES, StreamCost::MAP_ICON_WORK);
+}
+
 bool Streaming::MapIconTraits::create(Player &player, const SharedItem &sharedItem, StreamState &)
 {
 	const ItemType &item = *sharedItem;
@@ -47,11 +55,10 @@ void Streaming::ObjectTraits::destroy(Player &player, std::unordered_map<int, in
 	player.eraseInternalObject(internalItem);
 }
 
-bool Streaming::ObjectTraits::create(Player &player, const SharedItem &sharedItem, StreamState &state)
+static int sendObject(Player &player, const Item::Object &item, int internalBaseId)
 {
-	const ItemType &item = *sharedItem;
 	NetworkPacer *pacer = core->getNetworkPacer();
-	const bool inlineMaterials = state.slotCount && core->getMaterialInliner()->getEnabled();
+	const bool inlineMaterials = !item.materials.empty() && core->getMaterialInliner()->getEnabled();
 	if (inlineMaterials)
 	{
 		core->getMaterialInliner()->begin(player.playerId);
@@ -63,7 +70,7 @@ bool Streaming::ObjectTraits::create(Player &player, const SharedItem &sharedIte
 		{
 			core->getMaterialInliner()->finish();
 		}
-		return false;
+		return INVALID_OBJECT_ID;
 	}
 	int bytes = StreamCost::CREATE_OBJECT_BYTES;
 	float work = StreamCost::CREATE_WORK;
@@ -96,9 +103,9 @@ bool Streaming::ObjectTraits::create(Player &player, const SharedItem &sharedIte
 	pacer->consume(player, bytes, work, messages);
 	if (item.attach)
 	{
-		if (state.internalBaseId != INVALID_STREAMER_ID)
+		if (internalBaseId != INVALID_STREAMER_ID)
 		{
-			ompgdk::AttachPlayerObjectToObject(player.playerId, internalId, state.internalBaseId, item.attach->positionOffset[0], item.attach->positionOffset[1], item.attach->positionOffset[2], item.attach->rotation[0], item.attach->rotation[1], item.attach->rotation[2], item.attach->syncRotation);
+			ompgdk::AttachPlayerObjectToObject(player.playerId, internalId, internalBaseId, item.attach->positionOffset[0], item.attach->positionOffset[1], item.attach->positionOffset[2], item.attach->rotation[0], item.attach->rotation[1], item.attach->rotation[2], item.attach->syncRotation);
 			pacer->consume(player, StreamCost::ATTACH_OBJECT_BYTES, 0.0f);
 		}
 		else if (item.attach->player != INVALID_PLAYER_ID)
@@ -117,14 +124,41 @@ bool Streaming::ObjectTraits::create(Player &player, const SharedItem &sharedIte
 		ompgdk::MovePlayerObject(player.playerId, internalId, std::get<0>(item.move->position)[0], std::get<0>(item.move->position)[1], std::get<0>(item.move->position)[2], item.move->speed, std::get<0>(item.move->rotation)[0], std::get<0>(item.move->rotation)[1], std::get<0>(item.move->rotation)[2]);
 		pacer->consume(player, StreamCost::MOVE_OBJECT_BYTES, 0.0f);
 	}
-	state.materialCount += state.slotCount;
 	if (item.noCameraCollision)
 	{
 		ompgdk::SetPlayerObjectNoCameraCol(player.playerId, internalId);
 		pacer->consume(player, StreamCost::SMALL_OBJECT_RPC_BYTES, 0.0f);
 	}
-	player.insertInternalObject(item.objectId, internalId);
+	return internalId;
+}
+
+bool Streaming::ObjectTraits::create(Player &player, const SharedItem &sharedItem, StreamState &state)
+{
+	const int internalId = sendObject(player, *sharedItem, state.internalBaseId);
+	if (internalId == INVALID_OBJECT_ID)
+	{
+		return false;
+	}
+	state.materialCount += state.slotCount;
+	player.insertInternalObject(sharedItem->objectId, internalId);
 	return true;
+}
+
+void Streaming::ObjectTraits::recreate(Player &player, std::unordered_map<int, int>::iterator internalItem, const SharedItem &sharedItem)
+{
+	const ItemType &item = *sharedItem;
+	ompgdk::DestroyPlayerObject(player.playerId, internalItem->second);
+	core->getNetworkPacer()->consume(player, StreamCost::SMALL_OBJECT_RPC_BYTES, StreamCost::DESTROY_WORK);
+	int internalBaseId = INVALID_STREAMER_ID;
+	if (item.attach && item.attach->object != INVALID_STREAMER_ID)
+	{
+		std::unordered_map<int, int>::const_iterator base = player.internalObjects.find(item.attach->object);
+		if (base != player.internalObjects.end())
+		{
+			internalBaseId = base->second;
+		}
+	}
+	player.updateInternalObject(internalItem, sendObject(player, item, internalBaseId));
 }
 
 void Streaming::TextLabelTraits::destroy(Player &player, std::unordered_map<int, int>::iterator internalItem)
@@ -132,6 +166,15 @@ void Streaming::TextLabelTraits::destroy(Player &player, std::unordered_map<int,
 	ompgdk::DeletePlayer3DTextLabel(player.playerId, internalItem->second);
 	core->getNetworkPacer()->consume(player, StreamCost::DELETE_TEXT_LABEL_BYTES, StreamCost::DESTROY_WORK);
 	player.eraseInternalTextLabel(internalItem);
+}
+
+void Streaming::TextLabelTraits::recreate(Player &player, std::unordered_map<int, int>::iterator internalItem, const SharedItem &sharedItem)
+{
+	const ItemType &item = *sharedItem;
+	ompgdk::DeletePlayer3DTextLabel(player.playerId, internalItem->second);
+	const std::string &text = Utility::getTextLabelTextForLanguage(sharedItem, player.language);
+	internalItem->second = ompgdk::CreatePlayer3DTextLabel(player.playerId, text.c_str(), item.color, item.position[0], item.position[1], item.position[2], item.drawDistance, item.attach ? item.attach->player : INVALID_PLAYER_ID, item.attach ? item.attach->vehicle : INVALID_VEHICLE_ID, item.testLOS);
+	core->getNetworkPacer()->consume(player, StreamCost::DELETE_TEXT_LABEL_BYTES + StreamCost::CREATE_TEXT_LABEL_BYTES + static_cast<int>(text.length()), StreamCost::DESTROY_WORK + StreamCost::CREATE_WORK);
 }
 
 bool Streaming::TextLabelTraits::create(Player &player, const SharedItem &sharedItem, StreamState &)

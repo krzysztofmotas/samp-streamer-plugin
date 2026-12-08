@@ -64,6 +64,19 @@ namespace Utility
 	}
 
 	template<typename T>
+	inline void setItemStreamDistance(T &item, float streamDistance)
+	{
+		const float comparableStreamDistance = streamDistance < STREAMER_STATIC_DISTANCE_CUTOFF ? streamDistance : streamDistance * streamDistance;
+		item.streamDistance = streamDistance;
+		if (item.comparableStreamDistance < STREAMER_STATIC_DISTANCE_CUTOFF && item.originalComparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF && comparableStreamDistance > STREAMER_STATIC_DISTANCE_CUTOFF)
+		{
+			item.originalComparableStreamDistance = comparableStreamDistance;
+			return;
+		}
+		item.comparableStreamDistance = comparableStreamDistance;
+	}
+
+	template<typename T>
 	inline bool addToContainer(std::unordered_set<T> &container, T value)
 	{
 		if (value >= 0)

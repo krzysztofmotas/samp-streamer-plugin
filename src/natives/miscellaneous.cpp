@@ -17,6 +17,7 @@
 #include "../main.h"
 #include "../natives.h"
 #include "../core.h"
+#include "../streaming/item-traits.h"
 #include "../utility.h"
 
 cell AMX_NATIVE_CALL Natives::Streamer_GetDistanceToItem(AMX *amx, cell *params)
@@ -2301,15 +2302,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_SetItemPos(AMX *amx, cell *params)
 						core->getGrid()->removeMapIcon(m->second, true);
 					}
 				}
-				for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-				{
-					std::unordered_map<int, int>::iterator i = p->second.internalMapIcons.find(m->first);
-					if (i != p->second.internalMapIcons.end())
-					{
-						ompgdk::RemovePlayerMapIcon(p->first, i->second);
-						ompgdk::SetPlayerMapIcon(p->first, i->second, m->second->position[0], m->second->position[1], m->second->position[2], m->second->type, m->second->color, m->second->style);
-					}
-				}
+				Streaming::recreateForViewers<Streaming::MapIconTraits>(m->second);
 				return 1;
 			}
 			break;
@@ -2328,15 +2321,7 @@ cell AMX_NATIVE_CALL Natives::Streamer_SetItemPos(AMX *amx, cell *params)
 						core->getGrid()->removeTextLabel(t->second, true);
 					}
 				}
-				for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
-				{
-					std::unordered_map<int, int>::iterator i = p->second.internalTextLabels.find(t->first);
-					if (i != p->second.internalTextLabels.end())
-					{
-						ompgdk::DeletePlayer3DTextLabel(p->first, i->second);
-						i->second = ompgdk::CreatePlayer3DTextLabel(p->first, Utility::getTextLabelTextForLanguage(t->second, p->second.language).c_str(), t->second->color, t->second->position[0], t->second->position[1], t->second->position[2], t->second->drawDistance, t->second->attach ? t->second->attach->player : INVALID_PLAYER_ID, t->second->attach ? t->second->attach->vehicle : INVALID_VEHICLE_ID, t->second->testLOS);
-					}
-				}
+				Streaming::recreateForViewers<Streaming::TextLabelTraits>(t->second);
 				return 1;
 			}
 			break;
