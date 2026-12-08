@@ -522,18 +522,14 @@ bool Utility::readPlayerStreamPosition(Player &player)
 	return true;
 }
 
+static bool hasChunkTickRate(int type)
+{
+	return type == STREAMER_TYPE_OBJECT || type == STREAMER_TYPE_MAP_ICON || type == STREAMER_TYPE_3D_TEXT_LABEL;
+}
+
 static std::size_t *chunkTickRateSetting(Player &player, int type)
 {
-	switch (type)
-	{
-		case STREAMER_TYPE_OBJECT:
-		case STREAMER_TYPE_MAP_ICON:
-		case STREAMER_TYPE_3D_TEXT_LABEL:
-		{
-			return &player.chunkTickRate[type];
-		}
-	}
-	return nullptr;
+	return hasChunkTickRate(type) ? &player.chunkTickRate[type] : nullptr;
 }
 
 static std::size_t *maxVisibleItemsSetting(Player &player, int type)
@@ -573,8 +569,19 @@ static T *findPlayerSetting(int playerid, int type, T *(*setting)(Player &, int)
 }
 
 template<typename T>
-static void setAllPlayersSetting(int type, T value, T *(*setting)(Player &, int))
+static bool setPlayerSetting(int playerid, int type, T value, T *(*setting)(Player &, int), bool (Data::*setGlobal)(int, T))
 {
+	Player *player = Utility::findPlayer(playerid);
+	if (player)
+	{
+		T *field = setting(*player, type);
+		if (!field)
+		{
+			return false;
+		}
+		*field = value;
+		return true;
+	}
 	for (std::unordered_map<int, Player>::iterator p = core->getData()->players.begin(); p != core->getData()->players.end(); ++p)
 	{
 		T *field = setting(p->second, type);
@@ -583,23 +590,26 @@ static void setAllPlayersSetting(int type, T value, T *(*setting)(Player &, int)
 			*field = value;
 		}
 	}
+	return (core->getData()->*setGlobal)(type, value);
 }
 
 std::size_t Utility::getChunkTickRate(int type, int playerid)
 {
+	if (!hasChunkTickRate(type))
+	{
+		return 0;
+	}
 	std::size_t *value = findPlayerSetting(playerid, type, chunkTickRateSetting);
 	return value ? *value : core->getData()->getGlobalChunkTickRate(type);
 }
 
 bool Utility::setChunkTickRate(int type, std::size_t value, int playerid)
 {
-	if (std::size_t *field = findPlayerSetting(playerid, type, chunkTickRateSetting))
+	if (!hasChunkTickRate(type))
 	{
-		*field = value;
-		return true;
+		return false;
 	}
-	setAllPlayersSetting(type, value, chunkTickRateSetting);
-	return core->getData()->setGlobalChunkTickRate(type, value);
+	return setPlayerSetting(playerid, type, value, chunkTickRateSetting, &Data::setGlobalChunkTickRate);
 }
 
 std::size_t Utility::getMaxVisibleItems(int type, int playerid)
@@ -610,13 +620,7 @@ std::size_t Utility::getMaxVisibleItems(int type, int playerid)
 
 bool Utility::setMaxVisibleItems(int type, std::size_t value, int playerid)
 {
-	if (std::size_t *field = findPlayerSetting(playerid, type, maxVisibleItemsSetting))
-	{
-		*field = value;
-		return true;
-	}
-	setAllPlayersSetting(type, value, maxVisibleItemsSetting);
-	return core->getData()->setGlobalMaxVisibleItems(type, value);
+	return setPlayerSetting(playerid, type, value, maxVisibleItemsSetting, &Data::setGlobalMaxVisibleItems);
 }
 
 float Utility::getRadiusMultiplier(int type, int playerid)
@@ -627,13 +631,7 @@ float Utility::getRadiusMultiplier(int type, int playerid)
 
 bool Utility::setRadiusMultiplier(int type, float value, int playerid)
 {
-	if (float *field = findPlayerSetting(playerid, type, radiusMultiplierSetting))
-	{
-		*field = value;
-		return true;
-	}
-	setAllPlayersSetting(type, value, radiusMultiplierSetting);
-	return core->getData()->setGlobalRadiusMultiplier(type, value);
+	return setPlayerSetting(playerid, type, value, radiusMultiplierSetting, &Data::setGlobalRadiusMultiplier);
 }
 
 void Utility::processPendingDestroyedActors()
